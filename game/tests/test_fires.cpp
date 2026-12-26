@@ -1,6 +1,7 @@
 // The three watch-fires (docs/features/thebes-scoring.md): all lit, only Thebes earn Kleos, and anyone can put one out.
 #include <memory>
 
+#include "gorgo/game/bots.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
 
@@ -78,4 +79,46 @@ TEST(a_theban_guard_keeps_a_fire_lit_and_others_cannot_light_one_for_them) {
     s.stand(s.at, UnitKind::Hoplite, 0, 5);
     s.run(12);
     CHECK(!s.sim.beacons()[0].lit);
+}
+
+namespace {
+void play(Sim& sim, Bot& bot, uint8_t seat, double seconds) {
+    for (int i = 0, n = int(seconds * sim.config().tick_hz); i < n && sim.all_fires_lit(); ++i) bot.think(sim, seat), sim.tick();
+}
+}  // namespace
+
+TEST(bot_city_and_corinth_go_to_war_to_put_out_a_guarded_fire) {
+    for (int k = 0; k < 2; ++k) {
+        Rig r;
+        const uint8_t seat = k ? r.me : r.at;
+        r.light_all();
+        for (size_t i = 0; i < r.sim.beacons().size(); ++i) r.stand(r.th, UnitKind::Shieldwall, i, 2);
+        const Vec2 home = k ? r.sim.shop().pos : r.sim.map().start("athens");
+        for (int i = 0; i < 9; ++i) r.sim.spawn_unit_for_tests(seat, k ? UnitKind::Guard : UnitKind::Hoplite, home + Vec2{float(i % 3) * 2.0f, 6.0f + float(i / 3) * 2.0f});
+        Bot bot(1);
+        play(r.sim, bot, seat, 120.0);
+        CHECK(!r.sim.all_fires_lit());
+    }
+}
+
+TEST(bot_city_waits_for_numbers_before_a_fire_held_in_strength) {
+    Rig r;
+    r.light_all();
+    for (size_t i = 0; i < r.sim.beacons().size(); ++i) r.stand(r.th, UnitKind::Shieldwall, i, 12);
+    for (int i = 0; i < 5; ++i) r.sim.spawn_unit_for_tests(r.at, UnitKind::Hoplite, r.sim.map().start("athens") + Vec2{float(i) * 2.0f, 8.0f});
+    Bot bot(1);
+    play(r.sim, bot, r.at, 40.0);
+    CHECK(r.sim.all_fires_lit());
+    CHECK(r.sim.stance(r.at, Faction::Thebes) != Stance::Enemy);
+}
+
+TEST(bot_spartan_puts_a_fire_out_when_all_burn) {
+    Sim sim(arena(), Rig::cfg());
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", true);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    for (size_t i = 0; i < sim.beacons().size(); ++i) sim.light_beacon_for_tests(i);
+    Bot bot(1);
+    play(sim, bot, sp, 120.0);
+    CHECK(!sim.all_fires_lit());
 }

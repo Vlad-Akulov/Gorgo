@@ -29,3 +29,8 @@ and (in the strategy views) sees the three fires beating on the minimap.
 
 Only Theban fighters light or guard a fire. It is put out by the Spartan alone, or by Athenian or Corinthian fighters,
 standing at it for 5 s with no Theban fighter in the ring; whoever does it gets the 2 Kleos.
+
+**Bots** treat three lit fires as the most urgent thing on the map. Athens and Corinth declare war on Thebes, keep a small
+home guard and send everyone else to the least guarded fire, but only with about half as many again as the Thebans
+standing by it (Corinth hires blades to make the number). Beaten off, they gather and go again, and they make peace once
+a fire is out. The bot Spartan drops his other errands unless he is badly hurt. Defending the fires well still holds them.

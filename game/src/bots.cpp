@@ -62,11 +62,11 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
-    if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) break_standards(sim, player);
     if (p->faction == Faction::Merchants) contest_event(sim, player);  // (the cities call it from their own turns)
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) seek_relic(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) make_offerings(sim, player), walk_the_land(sim, player);
+    if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);  // after the rest: it takes their fighters
     seek_cure(sim, player);
     flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
 }
@@ -241,13 +241,14 @@ void Bot::rivalry(Sim& sim, uint8_t player) {
         if (rival_side(f) && (leader == Faction::Spectator || sim.kleos(f) > sim.kleos(leader))) leader = f;
     }
     if (leader == Faction::Spectator) return;
-    if (war_ != Faction::Spectator && (sim.kleos(war_) - own < kPeaceGap || sim.kleos(leader) - sim.kleos(war_) >= kPeaceGap)) {
+    if (war_ != Faction::Spectator && !(fire_war_ && war_ == Faction::Thebes) && (sim.kleos(war_) - own < kPeaceGap || sim.kleos(leader) - sim.kleos(war_) >= kPeaceGap)) {
         sim.set_stance(player, war_, Stance::Neutral);
         war_ = Faction::Spectator;
     }
     for (size_t i = 0; i < sim.player_count(); ++i) {  // blows traded with a bot that is about level are forgotten
         const Player& o = *sim.player(uint8_t(i));
-        if (rival_side(o.faction) && o.faction != war_ && o.bot && std::abs(sim.kleos(o.faction) - own) < kPeaceGap && sim.stance(player, o.faction) == Stance::Enemy)
+        if (rival_side(o.faction) && o.faction != war_ && !(fire_war_ && o.faction == Faction::Thebes) && o.bot && sim.stance(player, o.faction) == Stance::Enemy &&
+            (std::abs(sim.kleos(o.faction) - own) < kPeaceGap || (mine == Faction::Thebes && sim.stance(o.index, mine) == Stance::Neutral)))
             sim.set_stance(player, o.faction, Stance::Neutral);
     }
     const bool pact_partner = sim.pact().state == PactState::Running && mine != Faction::Merchants && leader != Faction::Merchants;
@@ -272,7 +273,7 @@ void Bot::war_party(Sim& sim, uint8_t player) {
         if (sim.player(uint8_t(i))->faction == war_) foe = uint8_t(i);
     std::optional<Vec2> goal;
     Command::Type how = Command::Type::AttackMove;
-    if (foe != 255 && sim.hostile(player, foe) && !sim.truce_holds(player, foe)) {
+    if (foe != 255 && sim.hostile(player, foe) && !sim.truce_holds(player, foe) && !(mine != Faction::Thebes && sim.all_fires_lit())) {  // (the fires come first)
         float best = 1e30f;
         for (const auto& [id, u] : sim.units()) {
             if (u.owner != foe || u.kind != UnitKind::Trader || u.hp <= 0 || sim.untouchable(u)) continue;
@@ -305,7 +306,7 @@ void Bot::war_party(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0 || !is_fighter(u.kind) || u.kind == UnitKind::Drummer) continue;
         if (is_hired(u.kind) != (mine == Faction::Merchants)) continue;
         ++fighters;
-        bool busy = u.escort || u.stone > 0 || war_party_.count(id) || star_squad_.count(id) || answerers_.count(id) || standard_party_.count(id) || relic_party_.count(id);
+        bool busy = u.escort || u.stone > 0 || war_party_.count(id) || star_squad_.count(id) || answerers_.count(id) || standard_party_.count(id) || relic_party_.count(id) || fire_party_.count(id);
         busy |= claimers_.count(id) > 0;
         for (const auto& [mine_id, guard] : mine_guards_) busy |= guard == id;
         for (const auto& [beacon, squad] : beacon_squads_) busy |= squad.count(id) > 0;
@@ -558,26 +559,94 @@ void Bot::seek_relic(Sim& sim, uint8_t player) {
     order(late, ours ? Command::Type::Move : Command::Type::AttackMove, at);
 }
 
-// With all the watch-fires lit only Thebes earn: the other cities send every fighter they have to the one nearest them.
+// With all the watch-fires lit only Thebes earn, so putting one out comes before everything else for Athens and Corinth:
+// war on Thebes if need be, and every fighter but a small home guard to the fire that is cheapest to take. They set out
+// only in enough strength to win, and one beaten off gathers and tries again.
 void Bot::break_fires(Sim& sim, uint8_t player) {
-    if (!sim.all_fires_lit()) return;
-    Command c;
-    c.type = Command::Type::AttackMove;
-    Vec2 middle{};
-    for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || u.hp <= 0 || !is_fighter(u.kind) || c.units.size() >= 64) continue;
-        c.units.push_back(id);
-        middle = middle + u.pos;
+    if (clock_ < next_fire_) return;
+    next_fire_ = clock_ + 1.0;
+    const Faction mine = sim.player(player)->faction;
+    const Vec2 home = mine == Faction::Merchants ? sim.shop().pos : sim.map().start("athens");
+    uint8_t thebes = 255;
+    for (size_t i = 0; i < sim.player_count(); ++i)
+        if (sim.player(uint8_t(i))->faction == Faction::Thebes) thebes = uint8_t(i);
+    std::erase_if(fire_party_, [&](uint32_t id) {
+        const bool gone = !sim.units().count(id);
+        if (gone) dispatched_.erase(id);
+        return gone;
+    });
+    const auto stand_down = [&] {
+        if (fire_party_.empty()) return;
+        Command back;
+        back.type = Command::Type::Move;
+        back.units.assign(fire_party_.begin(), fire_party_.end());
+        back.target = home;
+        sim.command(player, back);
+        for (uint32_t id : fire_party_) dispatched_.erase(id);
+        fire_party_.clear();
+    };
+    if (!sim.all_fires_lit() || thebes == 255 || sim.truce_holds(player, thebes)) {
+        stand_down();
+        fire_target_ = 0;
+        // The peace afterwards, held to for a little so that the last blows of the fight do not start it again.
+        if (fire_war_) fire_war_ = false, peace_until_ = clock_ + 20.0;
+        if (clock_ < peace_until_ && war_ != Faction::Thebes && thebes != 255) sim.set_stance(player, Faction::Thebes, Stance::Neutral);
+        return;
     }
-    if (c.units.empty()) return;
-    middle = middle * (1.0f / float(c.units.size()));
-    const Beacon* near = nullptr;
-    for (const Beacon& bc : sim.beacons())
-        if (!near || distance(bc.pos, middle) < distance(near->pos, middle)) near = &bc;
-    c.target = near->pos;
-    bool far = false;
-    for (uint32_t id : c.units) far |= distance(sim.units().at(id).pos, near->pos) > 6.0f && sim.units().at(id).order == Unit::Order::Idle;
-    if (far) sim.command(player, c);
+    // Which fire: the one with fewest Thebans by it, then the nearest; and no changing for a small difference.
+    const auto guards = [&](Vec2 at) {
+        int n = 0;
+        for (const auto& [id, u] : sim.units()) n += u.owner == thebes && u.hp > 0 && is_fighter(u.kind) && distance(u.pos, at) <= 16.0f;
+        return n;
+    };
+    const Beacon* target = nullptr;
+    float best = 1e30f;
+    for (const Beacon& bc : sim.beacons()) {
+        const float cost = float(guards(bc.pos)) * 40.0f + distance(bc.pos, home) - (bc.id == fire_target_ ? 60.0f : 0.0f);
+        if (cost < best) best = cost, target = &bc;
+    }
+    if (!target) return;
+    fire_target_ = target->id;
+    const int held = guards(target->pos);
+    std::vector<std::pair<float, uint32_t>> free;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.stone > 0 || !is_fighter(u.kind) || u.kind == UnitKind::Drummer) continue;
+        if (is_hired(u.kind) != (mine == Faction::Merchants) || fire_party_.count(id) || id == sim.relic().bearer || id == hand_) continue;
+        free.emplace_back(distance(u.pos, home), id);
+    }
+    std::sort(free.begin(), free.end());
+    const size_t keep = fire_party_.empty() ? (mine == Faction::Merchants ? 1u : 2u) : 0u;  // left at home, the nearest of them
+    const size_t spare = free.size() > keep ? free.size() - keep : 0;
+    const size_t need = size_t(std::max(3, held + held / 2 + 2));
+    // Corinth buys the blades it is short of.
+    if (mine == Faction::Merchants && fire_party_.size() + spare < need) {
+        Command hire;
+        hire.type = Command::Type::Trade;
+        hire.building = uint32_t(MerchantAction::Guard);
+        hire.target = {1.0f, 0.0f};  // cutthroats: the cheaper
+        sim.command(player, hire);
+    }
+    // Too few to win: wait at home for more. A party worn down below half of what holds the fire comes back for them.
+    if (fire_party_.empty() ? spare < need : fire_party_.size() + spare < need && fire_party_.size() * 2 < size_t(held)) return stand_down();
+    if (sim.stance(player, Faction::Thebes) != Stance::Enemy) {
+        if (sim.set_stance(player, Faction::Thebes, Stance::Enemy) != CommandResult::Ok) return;
+        fire_war_ = true;
+    }
+    for (size_t i = keep; i < free.size(); ++i) {
+        const uint32_t id = free[i].second;
+        fire_party_.insert(id), dispatched_.insert(id);
+        war_party_.erase(id), relic_party_.erase(id), standard_party_.erase(id), star_squad_.erase(id), answerers_.erase(id);
+        for (Wave& w : waves_) std::erase(w.anchors, id), std::erase(w.swarm, id);
+    }
+    Command go;
+    go.type = Command::Type::AttackMove;
+    go.target = target->pos;
+    for (uint32_t id : fire_party_) {
+        const Unit& u = sim.units().at(id);
+        if (u.order == Unit::Order::Attack || sim.burning(u.pos) || distance(u.pos, target->pos) <= sim.config().trade.beacons.radius * 0.5f) continue;
+        if (u.escort || u.order != Unit::Order::AttackMove || distance(u.goal, target->pos) > 3.0f) go.units.push_back(id);
+    }
+    if (!go.units.empty()) sim.command(player, go);
 }
 
 void Bot::think_athens(Sim& sim, uint8_t player) {
@@ -641,7 +710,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0) continue;
         workers += u.kind == UnitKind::Worker;
         traders += u.kind == UnitKind::Trader;
-        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id) && !standard_party_.count(id) && !war_party_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
+        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id) && !standard_party_.count(id) && !war_party_.count(id) && !fire_party_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
     }
     for (const auto& [id, b] : sim.buildings()) {
         if (b.owner != player || b.hp <= 0) continue;
@@ -1054,6 +1123,8 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     if (pact_wants(sim, player, PactTask::Raise) && sim.merchant().guards < kBotBlades)
         act(MerchantAction::Guard, 1.0f);  // (a cutthroat: the cheaper)
     if (sim.shop().till >= 150 && sim.merchant().guards < 3 && act(MerchantAction::Guard, sim.merchant().guards == 1 ? 1.0f : 0.0f)) return;
+    // With every fire lit nothing Corinth sells can earn: the silver for ships and feasts is kept for blades (break_fires).
+    const bool earns = !sim.all_fires_lit();
     // Lend to a city that has run short (it chooses whether to take it).
     for (size_t i = 0; i < sim.player_count(); ++i) {
         const Player& city = *sim.player(uint8_t(i));
@@ -1061,11 +1132,11 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
             act(MerchantAction::Lend, city.faction == Faction::Thebes ? 1.0f : 2.0f);
     }
     // Silver to spare: supply whichever city is further behind, so the leader has company
-    if (sim.player(player)->bronze >= sim.config().merchants.import_cost * 2)
+    if (earns && sim.player(player)->bronze >= sim.config().merchants.import_cost * 2)
         act(MerchantAction::Import, sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? 1.0f : 2.0f);
-    act(MerchantAction::Ship);
-    if (sim.player(player)->bronze >= sim.festival_price() + 100) act(MerchantAction::Festival);  // Silver to spare
-    if (sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
+    if (earns) act(MerchantAction::Ship);
+    if (earns && sim.player(player)->bronze >= sim.festival_price() + 100) act(MerchantAction::Festival);  // Silver to spare
+    if (earns && sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
     // Raw ore: ship one in while there is a Craftsman to take it, and sell the bar it makes to whoever can pay.
     if (sim.craftsman() && sim.merchant().ore_at_dock == 0 && sim.player(player)->adamant < 2 && sim.player(player)->bronze >= sim.config().adamant.ore_price + 40)
         act(MerchantAction::Ore);

@@ -23,8 +23,9 @@ std::shared_ptr<const GameMap> arena() {
 struct Rig {
     Sim sim;
     uint8_t th = 0, at = 0, me = 0;
-    static SimConfig cfg(float dig_s) {
+    static SimConfig cfg(float dig_s, bool fires) {
         SimConfig c;
+        if (!fires) c.trade.beacons.count = 0;
         c.economy.scarce = true;
         apply_scarce(c);
         c.match_seconds = 3000.0f;
@@ -34,7 +35,7 @@ struct Rig {
         c.objectives.relic_wake_s = 0;   // in play from the start, as the bot cities' timings here assume
         return c;
     }
-    explicit Rig(float dig_s = 6.0f) : sim(arena(), cfg(dig_s)) {
+    explicit Rig(float dig_s = 6.0f, bool fires = true) : sim(arena(), cfg(dig_s, fires)) {
         th = sim.add_player(Faction::Thebes, "t", false);
         at = sim.add_player(Faction::Athens, "a", false);
         me = sim.add_player(Faction::Merchants, "m", false);
@@ -333,7 +334,7 @@ TEST(bots_run_the_sacred_fire) {
 }
 
 TEST(bots_run_both_ore_routes) {
-    Rig r(60.0f);
+    Rig r(60.0f, false);  // no watch-fires: all lit, Athens and Corinth go to war over them, which shuts the route (test_fires.cpp)
     Bot thebes(2), athens(3), corinth(4);
     int refined[2] = {};
     for (int i = 0, n = int(1500 * r.sim.config().tick_hz); i < n; ++i) {

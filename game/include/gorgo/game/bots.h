@@ -180,6 +180,10 @@ private:
     void war_party(Sim& sim, uint8_t player);      // and goes for what earns it: its Traders, then mines, then buildings
     double next_rivalry_ = 0, next_war_ = 0;
     Faction war_ = Faction::Spectator;             // whom it turned on (Spectator: nobody)
+    std::set<uint32_t> fire_party_;  // sent to put a watch-fire out while all of them burn
+    uint32_t fire_target_ = 0;
+    bool fire_war_ = false;  // war on Thebes declared for that alone
+    double next_fire_ = 0, peace_until_ = 0;
     std::set<uint32_t> war_party_;
     float aim_error_ = 0;
     double aim_resample_ = 0;
