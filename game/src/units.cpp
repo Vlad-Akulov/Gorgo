@@ -289,25 +289,6 @@ bool Sim::drummed(uint32_t unit_id) const {
     return it != units_.end() && drum_strength(it->second) > 0;
 }
 
-void Sim::war_cry(Hero& h) {
-    h.cry_cd = config_.abilities.cry_cooldown_s;
-    int stunned = 0;
-    for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || friendly(h.owner, u.owner) || distance(u.pos, h.pos) > config_.abilities.cry_radius) continue;
-        u.stun = config_.abilities.cry_stun_s;
-        u.path.clear();
-        ++stunned;
-    }
-    emit({Event::Type::WarCry, h.id, h.owner, h.pos, {}, stunned});
-    // The Spartan's answer to a doctrine of the field (Phalanx, Sappers, Hounds): catch enough of those holding it.
-    for (Player& p : players_) {
-        if (p.faction != Faction::Thebes || p.doctrine_left <= 0 || p.doctrine > 3 || friendly(h.owner, p.index)) continue;
-        int caught = 0;
-        for (const auto& [id, u] : units_) caught += u.owner == p.index && u.hp > 0 && distance(u.pos, h.pos) <= config_.abilities.cry_radius;
-        if (caught >= config_.doctrine.cry_breaks_units) end_doctrine(p, true);
-    }
-}
-
 // A player's fighter has a spot it minds. Bots' units, escorts and everyone else have none.
 void Sim::mind_spot(Unit& u) {
     if (!is_fighter(u.kind) || u.escort || u.owner >= players_.size() || players_[u.owner].bot) return;
@@ -370,7 +351,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     u.spurn = std::max(0.0f, u.spurn - dt);
     u.moving = false;
     u.rush_cd = std::max(0.0f, u.rush_cd - dt);
-    if (u.stun > 0) {  // a war cry rooted it
+    if (u.stun > 0) {  // stunned
         u.windup = u.rush_left = 0;
         return;
     }

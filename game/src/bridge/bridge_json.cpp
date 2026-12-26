@@ -63,7 +63,6 @@ const char* event_name(Event::Type t) {
         case Event::Type::MineChanged: return "mine_changed";
         case Event::Type::ShrineTaken: return "shrine_taken";
         case Event::Type::ObjectiveDone: return "objective_done";
-        case Event::Type::WarCry: return "war_cry";
         case Event::Type::GodPower: return "god_power";
         case Event::Type::Bought: return "bought";
         case Event::Type::PortSale: return "port_sale";

@@ -37,7 +37,6 @@ inline constexpr float kBashPeriod = 2.5f;  // seconds between bashes
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
 // Use: on the press, enter or leave the Labyrinth at a portal within kPortalReachM (docs/labyrinth.md, "Entering").
 inline constexpr uint8_t kBtnUse = 16;
-inline constexpr uint8_t kBtnCry = 32;      // war cry (Q)
 inline constexpr uint8_t kBtnNextWeapon = 128;  // cycle to the next weapon you own (rising edge)
 
 // The Labyrinth is a second layer with its own tile map. A hero inside it keeps world positions shifted by
@@ -162,14 +161,13 @@ struct Event {
         PortSale,         // a = trader unit id, value = Bronze paid (pos = the port)
         GoodsSold,        // a = buyer (0 shop, else Trader id), b = player, value = Drachma paid
         ShopLooted,       // b = player, value = Drachma taken
-        WarCry,           // a hero shouted: pos, value = units stunned
         GodPower,         // a = Power id, b = the Gods' player, pos = where (targeted powers), value = units hit or beasts summoned
         ObjectiveDone,    // a beast was slain, the relic handed on at the Exchange or the riddle solved: a = its id, b = player, value = Drachma paid
         ProjLaunch,       // a projectile left a hero: a = projectile id, b = weapon code, pos, dir = flat direction, value = pitch (0.1 deg + 900) << 16 | speed (dm/s)
         ProjLand,         // it stopped: a = projectile id, b = what (0 ground, 1 terrain, 2 unit, 3 blocked by a shield, 4 building, 5 beast), pos, value = height in cm
         Swing,            // a melee weapon swung: a = hero id, b = weapon code, pos, dir, value = reach in cm
         WorldEvent,       // a = WorldEventKind, pos, value = 1 began (b = seconds it lasts), 2 ended, 3 claimed (b = Faction that took it)
-        Doctrine,         // a = doctrine id (1..5), b = the Theban player, value = 1 taken up, 0 ran out, 2 broken by a war cry
+        Doctrine,         // a = doctrine id (1..5), b = the Theban player, value = 1 taken up, 0 ran out
         GrainDelivered,   // a = trader unit id, b = the Athenian player, value = Grain put into the Workshop
         GrainSold,        // a = farm id, b = the Athenian player, value = Bronze a caravan paid for Grain
         ArmsBought,       // a = workshop id, b = the buying player, value = Bronze paid
@@ -214,11 +212,8 @@ enum OreStep : uint32_t { kOreDug = 1, kOreDelivered = 2, kOreRefined = 3, kOreL
 
 // ---- the world ------------------------------------------------------------------
 
-// The Spartan's own actions beyond the javelin and the bash. Guesses for the playtest to move.
+// Guesses for the playtest to move.
 struct AbilityConfig {
-    float cry_cooldown_s = 25.0f;
-    float cry_radius = 14.0f;       // metres: Theban units this close are stunned
-    float cry_stun_s = 2.5f;
     // Theban troops (UnitStats holds hp, speed and the rest): the drummer's aura.
     float drum_radius = 12.0f;
     int drum_speed_pct = 20;

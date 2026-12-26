@@ -8,7 +8,7 @@ Every side: the Spartan, Thebes, Athens (with its Traders), the Merchants' carav
 | Raise a crag, Loose a river | hurt heroes, units and beasts beside them (buildings are never buried or flooded) |
 | Lame foot | slows the hero, every unit and every beast |
 | Bad harvest | halves Theban and Athenian income, the Merchants' sales and ships, and the Spartan's Drachma |
-| Stillness | no unit is raised, no Grain grown or Arm forged, ships lie becalmed, the war cry does not recharge |
+| Stillness | no unit is raised, no Grain grown or Arm forged, ships lie becalmed |
 | Market fever | dearer at the Exchange for whoever buys |
 
 **When Typhon may come** (`GodConfig`): only after 10 minutes, only while the leading side is at least 50 Kleos ahead of

@@ -28,15 +28,15 @@ void Sim::tick_doctrine(float dt) {
         if (p.doctrine_left > 0) {
             if (p.doctrine == 4) p.doctrine_tally += std::max(0.0f, harvest_left_), harvest_left_ = 0;  // Hecatomb: the gods are bought off
             p.doctrine_left -= dt;
-            if (p.doctrine_left <= 0) end_doctrine(p, false);
+            if (p.doctrine_left <= 0) end_doctrine(p);
         } else if (p.doctrine_cd > 0) {
             p.doctrine_cd = std::max(0.0f, p.doctrine_cd - dt);
         }
     }
 }
 
-void Sim::end_doctrine(Player& p, bool broken) {
-    emit({Event::Type::Doctrine, p.doctrine, p.index, {}, {}, broken ? 2 : 0});
+void Sim::end_doctrine(Player& p) {
+    emit({Event::Type::Doctrine, p.doctrine, p.index, {}, {}, 0});
     emit({Event::Type::DoctrineResult, p.doctrine, p.index, {}, {}, int(std::lround(p.doctrine_tally))});
     p.doctrine_left = 0, p.doctrine = 0, p.doctrine_cd = config_.doctrine.cooldown_s;
 }

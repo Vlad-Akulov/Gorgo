@@ -33,7 +33,7 @@ var master_db := -4.0
 ## cost a frame 5 to 130 ms in the middle of a match (two seconds of work between them).
 const NAMES := ["throw", "hit", "kill", "hurt", "rattle", "screech", "snatch", "snarl", "mark", "trap_arm", "trap_spikes", "trap_fire", "sling", "ballista", "tock", "growl", "drum", "bird",
 	"cicada", "bash", "ready", "creak", "jump", "land", "clank", "twang", "heave", "crumble", "hoof", "bellow", "plant", "hammer", "gong", "thebes_select", "thebes_order", "athens_select",
-	"athens_order", "hero_down", "respawn", "palladium", "event_horn", "horn", "lament", "fanfare", "pick", "bell", "triumph", "roar", "shimmer", "omen", "thunder", "quake", "torrent",
+	"athens_order", "hero_down", "respawn", "palladium", "event_horn", "horn", "lament", "fanfare", "pick", "bell", "triumph", "shimmer", "omen", "thunder", "quake", "torrent",
 	"godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz", "beast_hurt", "beast_die", "beast_roar", "typhon_roar", "hydra_roar", "hydra_hiss", "hydra_sear", "hydra_regrow", "beacon_lit",
 	"step", "howl", "rain", "tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "ore", "anvil", "ignite",
 	"snuff", "ship", "loss", "parry",
@@ -359,7 +359,6 @@ func _on_event(ev: Variant) -> void:
 			var row: Array = _prev_obj.get(int(ev.get("a", 0)), [])
 			if row.is_empty() or int(row[0]) != 3:  # the riddle stones have their own
 				play("triumph", at)
-		"war_cry": play("roar", at, 2.0)
 		"god_power":
 			var power := int(ev.get("a", 0))
 			if value != 2:  # the omen gathers
@@ -937,11 +936,6 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(1.1)
 			for i in 4:
 				_bell(b, 0.1 * i, 523.0 * pow(1.2599, i), 0.35, 4.0)
-		"roar":      # a war cry: growling noise under a falling saw
-			b = _buf(1.2)
-			_noise(b, 0.0, 1.0, 0.5, 0.12, 2.5, 0.08)
-			_tone(b, 0.0, 1.0, 180.0, 90.0, 0.5, 1, 2.0)
-			_tone(b, 0.0, 1.0, 94.0, 70.0, 0.4, 1, 2.0)
 		"shimmer":   # a rising chime, for the moonstone
 			b = _buf(1.2)
 			for i in 5:

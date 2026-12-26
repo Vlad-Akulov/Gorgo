@@ -5,7 +5,7 @@
 Variety: each recorded sound has 2 to 6 takes, the same take is not heard twice running, and every playing varies a little in pitch and volume.
 
 What plays, and when:
-- From bridge events: javelin throw, hit, kill (plus rubble for a building), Standard planted/lost, hero down/respawn, unit sown (horn), match over fanfare, mine claimed, shrine bell, objective done, war cry, god powers (smite thunder, earthquake rumble, flies for Plague, rushing water for a loosed river, a roar for Rouse Beasts, a bellow for waking the Minotaur, Daimon chime, a shimmer for the rest), shop/port/goods coins, shop looted alarm, projectile launch/land, melee swish.
+- From bridge events: javelin throw, hit, kill (plus rubble for a building), Standard planted/lost, hero down/respawn, unit sown (horn), match over fanfare, mine claimed, shrine bell, objective done, god powers (smite thunder, earthquake rumble, flies for Plague, rushing water for a loosed river, a roar for Rouse Beasts, a bellow for waking the Minotaur, Daimon chime, a shimmer for the rest), shop/port/goods coins, shop looted alarm, projectile launch/land, melee swish.
 - From watching the world: a beast hurt / dying / first appearing, a beacon being lit, the Spartan's own footsteps (from `local`), and a quiet wind bed that loops.
 - The Labyrinth's Minotaur is heard: his tread through any wall, louder the nearer he is (within 55 m) and quicker when he hunts, with a jolt of the view close by. His bellow, and every other sound in the world, needs a clear line: nothing behind a wall is heard underground.
 - A tower's bolt has its own heavy string, apart from a Ballista's; the Hydra's fire leaves with a crackling rush and bursts where it lands; the Minotaur breaking a wall is stone cracking and blocks tumbling.

@@ -4,8 +4,7 @@ Corinth's three caravans are chariots. `MerchantConfig` in `game/include/gorgo/g
 
 - They go 20 m/s (a city's Trader walks at 5.5, the Spartan runs at 12) and take the same paths and routes as before.
 - They stand 3 s at each end of a route. That is when the Spartan can walk up to one.
-- A blow from a player lames the horse: half speed (10 m/s) for 4 s, so one hit javelin lets him catch it. A war cry
-  stuns it. Beasts, plague and cold do not lame it.
+- A blow from a player lames the horse: half speed (10 m/s) for 4 s, so one hit javelin lets him catch it. Beasts, plague and cold do not lame it.
 - They are wider to hit (0.9 m).
 - A load of adamantium still halves their speed.
 - Corinth's hired blades ride with one (select them, right click it) and keep up.

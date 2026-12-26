@@ -66,8 +66,8 @@ static func statuses(w: Dictionary, faction: int, player: int) -> Array:
 			add.call("harvest", "grain", "Demeter's Bad Harvest", ("What you earn is halved." if sparta else "Your income is halved."), float(curses.harvest))
 		if int(curses.get("market", 0)) > 0:
 			add.call("market", "drachma", "Hermes' Market Fever", "Everything at the Exchange costs more.", float(curses.market))
-		if int(curses.get("stillness", 0)) > 0:
-			add.call("stillness", "queue", "The Stillness of Hypnos", ("Your war cry does not recharge." if sparta else "Nothing of yours is raised, grown, forged or sailed."), float(curses.stillness))
+		if not sparta and int(curses.get("stillness", 0)) > 0:  # (nothing of the Spartan's is held by it)
+			add.call("stillness", "queue", "The Stillness of Hypnos", "Nothing of yours is raised, grown, forged or sailed.", float(curses.stillness))
 
 	if hero.size() > 12:
 		if (int(hero[7]) & Gorgon.HERO_STONE) != 0:

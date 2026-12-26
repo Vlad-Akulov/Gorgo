@@ -586,15 +586,8 @@ TEST(gods_bad_harvest_and_stillness_fall_on_the_spartan_and_the_merchants_too) {
     CHECK(r.cast(Power::Stillness) == CommandResult::Ok);
     run(r.sim, r.sim.config().gods.warn_s + 0.05);
     CHECK(r.sim.command(r.mc, ship) == CommandResult::Ok);
-    HeroInput cry;
-    cry.buttons = kBtnCry;
-    r.sim.set_hero_input(r.sp, cry);
-    run(r.sim, 0.1);
-    const float cd = r.sim.heroes().at(r.hero).cry_cd;
-    CHECK(cd > 0);
     run(r.sim, 8.0);
-    CHECK_EQ(r.sim.heroes().at(r.hero).cry_cd, cd);  // the war cry does not come back
-    CHECK_EQ(r.sim.merchant().trips, 0);             // and the ship lies becalmed
+    CHECK_EQ(r.sim.merchant().trips, 0);  // and the ship lies becalmed
 }
 
 TEST(gods_aimed_blows_sink_merchant_ships_and_the_hunt_takes_any_side) {

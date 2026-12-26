@@ -305,41 +305,6 @@ TEST(predictor_does_not_stick_on_a_position_rounded_into_the_edge) {
     CHECK(b.pos.x > x + 0.1f);
 }
 
-// On a perfect link the replay has nothing to correct. The bash starts on the press of the button, so the replay needs
-// to know whether the server had already seen it held; it once read that bit from the ability cooldowns, and pulled
-// the hero back up to 0.7 m after using an ability and then bashing.
-TEST(predictor_replays_a_held_bash_after_the_war_cry_without_corrections) {
-    auto map = arena();
-    MemoryNetwork net;
-    const Address server_addr = Address::ipv4(10, 0, 0, 1, 7000);
-    MemoryTransport smem(net, server_addr);
-    GameServerConfig cfg;
-    cfg.gods_bot = false;
-    GameServer server(smem, map, cfg);
-    MemoryTransport cmem(net, Address::ipv4(10, 0, 1, 1, 9000));
-    GameClientConfig cc;
-    cc.faction = Faction::Sparta;
-    GameClient client(cmem, cc);
-    client.set_map(map);
-    client.connect(server_addr, 0);
-    double now = 0;
-    float worst = 0;
-    for (int i = 0; i < 60 * 20; ++i) {
-        now += 1.0 / 60.0;
-        HeroInput in;
-        in.move_y = 127;
-        in.yaw = uint16_t((i / 90) * 16384);  // a square, so no wall holds the hero for long
-        const int beat = i % 200;
-        in.buttons = beat == 30 ? kBtnCry : (beat >= 40 && beat < 120 ? kBtnBash : 0);
-        client.set_input(in);
-        client.update(now);
-        server.update(now);
-        if (auto p = client.predicted_hero(); p && i > 120) worst = std::max(worst, p->correction_m);
-    }
-    std::printf("      worst correction %.3f m\n", worst);
-    CHECK(worst < 0.05f);
-}
-
 // The state carries the bash cooldown in centiseconds. A jump on the last tick of the grace window must still be read
 // the same way from a rounded cooldown, or the prediction and the server disagree about the dash.
 TEST(predictor_agrees_on_a_late_jump_from_any_rounded_state) {
