@@ -240,10 +240,10 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         } else if (d.terms.task == PactTask::Douse) {
             for (const Beacon& bc : sim.beacons())
                 if (bc.lit && crowd_at(sim, bc.pos, 14.0f, nullptr, &h) <= 4) nearer(bc.pos, bc.id);
-            if (id) return at(Errand::Beacon, spot, 2.5f, id), plan;
+            if (id) return at(Errand::Beacon, spot, 3.0f, id), plan;
         } else if (d.terms.task == PactTask::Loot && sight_ && h.below_cd <= 0 && h.hp * 2 >= sim.hero_max_hp(player)) {
             for (const MazePortal& m : sim.maze_portals()) nearer(m.surface, 1);
-            if (id) return at(Errand::Delve, spot, kPortalReachM * 0.8f), plan;
+            if (id) return at(Errand::Delve, spot, kPortalReachM * 0.9f), plan;
         }
     }
     // 0b. The scarce economy's goods are worth a long walk: hunt the nearest beast for pelts, or delve at a mouth of the
@@ -256,7 +256,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         const MazePortal* mouth = nullptr;
         for (const MazePortal& m : sim.maze_portals())
             if (!covered(sim, m.surface, player) && (!mouth || risk(sim, m.surface, h.pos) < risk(sim, mouth->surface, h.pos))) mouth = &m;
-        if (!needed && mouth) return at(Errand::Delve, mouth->surface, kPortalReachM * 0.8f), plan;
+        if (!needed && mouth) return at(Errand::Delve, mouth->surface, kPortalReachM * 0.9f), plan;
     }
     if (scarce) {
         const MazePortal* mouth = nullptr;
@@ -308,15 +308,15 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     const Shrine* shrine = nullptr;
     for (const auto& [id, s] : sim.shrines())
         if (s.cooldown <= 0 && !covered(sim, s.pos, player) && (!shrine || distance(s.pos, h.pos) < distance(shrine->pos, h.pos))) shrine = &s;
-    if (shrine && distance(shrine->pos, h.pos) < 150.0f) return at(Errand::Shrine, shrine->pos, 2.0f, shrine->id), plan;
+    if (shrine && distance(shrine->pos, h.pos) < 150.0f) return at(Errand::Shrine, shrine->pos, 3.5f, shrine->id), plan;
     for (const Site& s : sim.sites())  // the old altar's gift, when it is not far out of his way
-        if ((s.kind == SiteKind::Ruin ? s.rest <= 0 : s.kind == SiteKind::Tripod && s.view_left > 0) && distance(s.pos, h.pos) < 110.0f && !covered(sim, s.pos, player)) return at(Errand::Site, s.pos, 1.0f, s.id), plan;
+        if ((s.kind == SiteKind::Ruin ? s.rest <= 0 : s.kind == SiteKind::Tripod && s.view_left > 0) && distance(s.pos, h.pos) < 110.0f && !covered(sim, s.pos, player)) return at(Errand::Site, s.pos, 3.0f, s.id), plan;
     // 4. The riddle: the next stone in order.
     if (!sim.stones().empty() && sim.riddle_cooldown() <= 0) {
         int lit = 0;
         for (const Stone& s : sim.stones()) lit += s.lit;
         for (const Stone& s : sim.stones())
-            if (s.order == lit + 1 && distance(s.pos, h.pos) < 120.0f && !covered(sim, s.pos, player)) return at(Errand::Stone, s.pos, 1.0f, s.id), plan;
+            if (s.order == lit + 1 && distance(s.pos, h.pos) < 120.0f && !covered(sim, s.pos, player)) return at(Errand::Stone, s.pos, 2.0f, s.id), plan;
     }
     // 4b. A lit Theban beacon with no fighters beside it: put it out. With all of them lit nobody else earns a thing, so
     // any of them will do, however far and however guarded: the least guarded, then the nearest.
@@ -335,12 +335,12 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             if (!fire || fighters < best) fire = &bc, best = fighters;
         }
     }
-    if (fire) return at(Errand::Beacon, fire->pos, 2.5f, fire->id), plan;
+    if (fire) return at(Errand::Beacon, fire->pos, 3.0f, fire->id), plan;
     // 5. A trade post with goods worth taking.
     const TradePost* post = nullptr;
     for (const TradePost& tp : sim.posts())
         if (tp.stock - tp.sold >= 4 && !covered(sim, tp.pos, player) && (!post || distance(tp.pos, h.pos) < distance(post->pos, h.pos))) post = &tp;
-    if (post && distance(post->pos, h.pos) < 130.0f) return at(Errand::Post, post->pos, 2.5f, post->id), plan;
+    if (post && distance(post->pos, h.pos) < 130.0f) return at(Errand::Post, post->pos, 4.0f, post->id), plan;
     // 6. A beast (goods and Drachma), shot from a distance.
     const Beast* beast = nullptr;
     for (const auto& [id, b] : sim.beasts())

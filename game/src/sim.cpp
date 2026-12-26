@@ -678,7 +678,18 @@ void Sim::refresh_blocks() {
         const bool athens = b.owner < players_.size() && players_[b.owner].faction == Faction::Athens;
         if (b.hp > 0) GameMap::add_building_blocks(blocks, int(b.kind), athens, b.pos);
     }
-    for (const auto& [id, n] : nodes_) GameMap::add_building_blocks(blocks, 0, false, n.pos);
+    const auto put = [&](int kind, Vec2 at) { GameMap::add_building_blocks(blocks, kind, false, at); };
+    for (const auto& [id, n] : nodes_) put(0, n.pos);
+    for (const auto& [id, s] : shrines_) put(GameMap::kShrine, s.pos);
+    for (const TradePost& p : posts_) put(GameMap::kTradePost, p.pos);
+    for (const Beacon& b : beacons_) put(GameMap::kWatchFire, b.pos);
+    for (const Stone& s : stones_) put(GameMap::kRiddleStone, s.pos);
+    if (shop_.exists()) put(GameMap::kExchange, shop_.pos);
+    for (const MazePortal& p : portals_) put(GameMap::kMazeGate, p.surface);
+    for (const WorldEvent& we : world_events_) {
+        if (we.kind == WorldEventKind::WolfPack) put(GameMap::kWolfDen, we.pos);
+        if (we.kind == WorldEventKind::MarketDay) put(GameMap::kFair, we.pos);
+    }
     map_->set_blocks(std::move(blocks));
 }
 
