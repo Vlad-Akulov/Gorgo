@@ -333,6 +333,14 @@ void Sim::tick_unit(Unit& u, float dt) {
             if (u.stall_clock >= kStallWindow) {
                 if (distance(u.pos, u.stall_ref) < 0.25f * s.speed * u.stall_clock) u.stall += u.stall_clock;
                 else u.stall = 0;
+                // Caught between a tree and a shrine, say: find the way out on a fine grid.
+                if (u.stall > 0 && u.path_index < u.path.size() && !(maze_ && in_maze(u.pos))) {
+                    Vec2 next = u.path[u.path_index];
+                    if (u.path_index + 1 < u.path.size() && distance(u.pos, next) < 3.0f) next = u.path[++u.path_index];
+                    if (distance(u.pos, next) > 9.0f) next = u.pos + normalized(next - u.pos) * 9.0f;
+                    const std::vector<Vec2> way = map_->way_round(u.pos, next, s.radius);
+                    if (!way.empty()) u.path.insert(u.path.begin() + long(u.path_index), way.begin(), way.end()), u.stall = 0;
+                }
                 u.stall_clock = 0;
                 u.stall_ref = u.pos;
             }

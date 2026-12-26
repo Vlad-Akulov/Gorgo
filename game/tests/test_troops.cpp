@@ -147,3 +147,26 @@ TEST(troops_an_army_ordered_at_once_has_its_routes_within_a_few_ticks) {
     for (int i = 0; i < 10; ++i) sim.tick();
     CHECK_EQ(routed(), 64);
 }
+
+// South of this shrine stands a tree, 1.2 m off: a Brute is wider, and the tile route runs straight through the tree.
+TEST(a_brute_caught_between_a_tree_and_a_shrine_finds_the_way_round) {
+    std::string err;
+    auto m = gorgo::game::GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(m.has_value());
+    gorgo::game::Sim sim(std::make_shared<const gorgo::game::GameMap>(std::move(*m)), {});
+    sim.add_player(gorgo::game::Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(gorgo::game::Faction::Thebes, "t", false);
+    sim.begin_match();
+    for (const float from : {375.0f, 393.0f}) {
+        const gorgo::game::Vec2 to{768.0f - from, 369.0f};
+        const uint32_t id = sim.spawn_unit_for_tests(th, gorgo::game::UnitKind::Brute, {from, 369.0f});
+        gorgo::game::Command c;
+        c.type = gorgo::game::Command::Type::Move;
+        c.units = {id};
+        c.target = to;
+        sim.command(th, c);
+        for (int i = 0; i < 15 * 60; ++i) sim.tick();
+        CHECK(gorgo::game::distance(sim.units().at(id).pos, to) < 1.6f);
+        sim.damage_unit_for_tests(id, 100000, 0);
+    }
+}
