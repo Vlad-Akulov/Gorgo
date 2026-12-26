@@ -537,3 +537,29 @@ TEST(megarian_decree_keeps_athens_sales_from_hermes_monopoly) {
     CHECK(corinth_from_athens_sale(true, false, false) > 0.0);
     CHECK_EQ(corinth_from_athens_sale(true, true, false), 0.0);
 }
+
+TEST(a_house_costs_a_bar_and_makes_room_for_five_in_either_city) {
+    Rig r(100000.0f);
+    for (const uint8_t who : {r.th, r.at}) {
+        Command c;
+        c.type = Command::Type::Build;
+        c.building = uint32_t(BuildingKind::House);
+        r.p(who).bronze = 100, r.p(who).wood = 100, r.p(who).adamant = 0;
+        const size_t cap = r.sim.population_cap(who);
+        bool up = false;
+        for (float d = 6.0f; d < 30.0f && !up; d += 4.0f)
+            for (float a = 0; a < 6.2f && !up; a += 0.7f) {
+                c.target = r.town(who) + Vec2{std::cos(a), std::sin(a)} * d;
+                r.p(who).adamant = 0;
+                CHECK(r.sim.command(who, c) != CommandResult::Ok);  // no bar, no house
+                r.p(who).adamant = 1;
+                up = r.sim.command(who, c) == CommandResult::Ok;
+            }
+        CHECK(up);
+        CHECK_EQ(r.p(who).adamant, 0);
+        CHECK(r.sim.population_cap(who) == cap);  // not until it stands
+        CHECK(r.order(who, r.workers(who, 1, c.target), c.target) == CommandResult::Ok);
+        r.run(60);
+        CHECK(r.sim.population_cap(who) == cap + 5);
+    }
+}

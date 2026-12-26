@@ -243,6 +243,9 @@ struct EconomyConfig {
     int barracks_bronze = 70, barracks_wood = 60;   // Shieldwalls and Slingers; needs the Barracks blueprint from the shop
     int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
     int forge_bronze = 90, forge_wood = 70;         // the cracked forge: sacred fire and raw ore (scarce economy only)
+    // A house: room for `house_room` more people, for a bar of adamantium and this. `max_houses` keeps a match of big
+    // armies light enough to run and draw.
+    int house_bronze = 80, house_wood = 60, house_room = 5, max_houses = 12;
     int library_bronze = 80, library_wood = 60;     // Thebes' Library, where doctrines are taken (needed in the scarce economy)
     int tower_bronze = 120, tower_wood = 60;        // a tower Thebes raise themselves: these and a bar of adamantium (guesses)
     float bronze_per_worker = 1.5f;    // per worker at an owned mine, per second

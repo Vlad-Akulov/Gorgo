@@ -86,7 +86,7 @@ enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 
 inline bool is_hired(UnitKind k) { return k == UnitKind::Guard || k == UnitKind::Cutthroat; }
 // Everyone but the two who work for their living: who holds ground, carries the relic and can be sent to fight.
 inline bool is_fighter(UnitKind k) { return k != UnitKind::Worker && k != UnitKind::Trader; }
-enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8, Tannery = 9, Craftsman = 10, Forge = 11, Library = 12 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop, raw ore at a Craftsman, whose progress is the refining)
+enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8, Tannery = 9, Craftsman = 10, Forge = 11, Library = 12, House = 13 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop, raw ore at a Craftsman, whose progress is the refining)
 
 inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;

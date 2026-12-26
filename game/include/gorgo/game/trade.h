@@ -49,8 +49,8 @@ struct ThebanGoalsConfig {
     // Halves of a Kleos by UnitKind: -, Runner, Shieldwall, Brute (adamantium), Worker, Slinger, Drummer, Trader, then
     // Guard (hired: nothing), Hoplite (Athens'), Ballista (adamantium)
     int unit_halves[11] = {0, 1, 1, 6, 1, 2, 3, 1, 0, 0, 6};
-    // Halves by BuildingKind: -, -, Tooth field, Tower, Sawmill, Barracks, Pit, -, -, Tannery, -, Forge, Library
-    int building_halves[13] = {0, 0, 6, 6, 2, 6, 10, 0, 0, 4, 0, 4, 4};
+    // Halves by BuildingKind: -, -, Tooth field, Tower, Sawmill, Barracks, Pit, -, -, Tannery, -, Forge, Library, House
+    int building_halves[14] = {0, 0, 6, 6, 2, 6, 10, 0, 0, 4, 0, 4, 4, 2};
     int buildings_paid = 3;       // only the first few of a kind, or spare silver would buy the match
 };
 

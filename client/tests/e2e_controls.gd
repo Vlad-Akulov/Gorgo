@@ -630,7 +630,7 @@ func _test_thebes() -> void:
 	hook = _rich
 	await frames(20)
 	await _common_rts()
-	_build_keys([[KEY_B, 2], [KEY_V, 4], [KEY_N, 5], [KEY_M, 6], [KEY_K, 9], [KEY_U, 3], [KEY_Y, 11], [KEY_L, 12]])
+	_build_keys([[KEY_B, 2], [KEY_V, 4], [KEY_N, 5], [KEY_M, 6], [KEY_K, 9], [KEY_U, 3], [KEY_Y, 11], [KEY_L, 12], [KEY_W, 13]])
 	await _build_menu_rows()
 	await _rally()
 	await _map_order()
@@ -726,7 +726,7 @@ func _test_athens() -> void:
 	await frames(20)
 	view.select_all_own()
 	await _common_rts()
-	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9], [KEY_M, 10], [KEY_L, 12]])
+	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9], [KEY_M, 10], [KEY_L, 12], [KEY_W, 13]])
 	await _build_menu_rows()
 	await _rally()
 	await _map_order()

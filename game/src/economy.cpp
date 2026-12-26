@@ -21,9 +21,11 @@ void apply_scarce(SimConfig& c) {
     e.tower_bronze = 8, e.tower_wood = 8;
     e.forge_bronze = 5, e.forge_wood = 4;
     e.library_bronze = 5, e.library_wood = 3;
+    e.house_bronze = 4, e.house_wood = 4;
     AthensConfig& a = c.athens;
     a.start_bronze = 4;
     a.library_silver = 8;
+    a.house_silver = 8;
     c.stratagem.decree_silver = 8, c.stratagem.porters_silver = 5;
     // Corinth's blades at this scale: a city here holds a handful of silver, not hundreds.
     c.merchants.hire_cost = 12, c.merchants.cutthroat_hire = 7, c.merchants.poach_premium = 4;

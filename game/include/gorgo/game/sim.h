@@ -861,7 +861,7 @@ private:
     std::vector<TradePost> posts_;
     std::vector<Beacon> beacons_;
     int growth_halves_ = 0;
-    int best_units_[11] = {}, best_buildings_[13] = {};  // the most of each kind Thebes have had at once
+    int best_units_[11] = {}, best_buildings_[14] = {};  // the most of each kind Thebes have had at once
     bool growth_started_ = false;                       // what a city starts with pays nothing
     int start_units_[11] = {};                           // ...and so takes nothing back when disbanded
     float mine_kleos_ = 0;  // seconds banked toward the mines' next Kleos, summed over manned mines

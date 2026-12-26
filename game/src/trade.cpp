@@ -582,11 +582,11 @@ void Sim::tick_theban_goals(float dt) {
             mine_kleos_ += dt * float(manned_mines());
             while (mine_kleos_ >= g.mine_period_s) mine_kleos_ -= g.mine_period_s, add_kleos(Faction::Thebes, 1, "mine held", KleosFrom::Holdings);
         }
-        int units[11] = {}, built[13] = {};
+        int units[11] = {}, built[14] = {};
         for (const auto& [id, u] : units_)
             if (u.owner == p.index && u.hp > 0 && size_t(u.kind) < 11) ++units[size_t(u.kind)];
         for (const auto& [id, b] : buildings_)
-            if (b.owner == p.index && b.hp > 0 && b.build_left <= 0 && size_t(b.kind) < 13) ++built[size_t(b.kind)];
+            if (b.owner == p.index && b.hp > 0 && b.build_left <= 0 && size_t(b.kind) < 14) ++built[size_t(b.kind)];
         auto grow = [&](int have, int& best, int cap, int halves, uint32_t what) {
             for (; best < have; ++best) {
                 if (!growth_started_ || best >= cap || halves <= 0) continue;
@@ -597,7 +597,7 @@ void Sim::tick_theban_goals(float dt) {
             }
         };
         for (int k = 0; k < 11; ++k) grow(units[k], best_units_[k], 255, g.unit_halves[k], uint32_t(k));
-        for (int k = 0; k < 13; ++k) grow(built[k], best_buildings_[k], g.buildings_paid, g.building_halves[k], uint32_t(100 + k));
+        for (int k = 0; k < 14; ++k) grow(built[k], best_buildings_[k], g.buildings_paid, g.building_halves[k], uint32_t(100 + k));
         if (!growth_started_) std::copy(std::begin(units), std::end(units), std::begin(start_units_));
         growth_started_ = true;
     }

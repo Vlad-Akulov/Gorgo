@@ -44,13 +44,13 @@ const MAX_FIELDS := 4
 const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
 const BUILD_CLEAR_M := 5.0  # no building goes up closer than this to another's middle
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
-const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30], 10: [90, 0], 11: [90, 70], 12: [80, 60]}
+const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30], 10: [90, 0], 11: [90, 70], 12: [80, 60], 13: [80, 60, 1]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
-const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3], 10: [6, 0], 11: [5, 4], 12: [5, 3]}
+const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3], 10: [6, 0], 11: [5, 4], 12: [5, 3], 13: [4, 4, 1]}
 const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0], 10: [2, 4, 1]}
 const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26]}
-const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge", 12: "library"}
-const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
+const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge", 12: "library", 13: "house"}
+const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 12: "library", 13: "house"}
 const Heading := preload("res://scripts/heading.gd")
 const Typhon := preload("res://scripts/typhon.gd")
 const Crowd := preload("res://scripts/crowd.gd")
@@ -688,7 +688,7 @@ func _on_world(w) -> void:
 		var bk := int(row[4])
 		var own := int(row[5]) == 2 and (my_player < 0 or int(row[8]) == my_player)
 		var is_field := bk == 2 or bk == 5 or bk == 6 or bk == 8   # raises troops
-		var is_sawmill := bk == 4 or bk == 7 or bk == 9 or bk == 10 or bk == 11 or bk == 12   # (a farm is a yard like the sawmill: workers stand at it)
+		var is_sawmill := bk == 4 or bk == 7 or bk == 9 or bk == 10 or bk == 11 or bk == 12 or bk == 13   # (a farm is a yard like the sawmill: workers stand at it)
 		var stock: int = int(row[10]) if row.size() > 10 else 0
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var owner := int(row[8])
@@ -1152,6 +1152,7 @@ func coin() -> String:
 	return "Silver" if is_scarce() else "Bronze"
 
 const WORKER_ROOM := 3  # Workers a mine, Sawmill or Farm can use (sim_tuning.h, workers_per_sawmill and _farm)
+const MAX_HOUSES := 12  # EconomyConfig::max_houses
 const ELITE_ROOM := 6  # places past the cap kept for adamantium troops (scarce_elite_room in game/include/gorgo/game/sim.h)
 
 ## One of ours of this kind is going up and not finished.
@@ -1198,6 +1199,8 @@ func build_price(bk: int) -> Array:
 		return [6, 0]
 	if athens and bk == 12:
 		return [8, 0]
+	if athens and bk == 13:
+		return [8, 0, 1] if is_scarce() else [140, 0, 1]
 	return SCARCE_BUILD[bk]
 
 ## A price as a button shows it: "3 silver 1 wood" or "90". (Not "3s": on a button that reads as three seconds.)
@@ -1230,6 +1233,10 @@ func build_blocked(bk: int) -> String:
 		return "Only the tiered economy has this building."
 	if bk == 12 and count_own(12) >= 1:
 		return "One Library is enough."
+	if bk == 13 and count_own(13) >= MAX_HOUSES:
+		return "That is as many houses as you may build."
+	if bk == 13 and int(me().get("adamant", 0)) < 1:
+		return "A house needs adamantium: the Spartan brings it out of the Labyrinth and sells it, or refine raw ore."
 	if athens:
 		if int(me().get("bronze", 0)) < cost[0]:
 			return "Needs %d %s, you have %d." % [cost[0], coin(), int(me().get("bronze", 0))]
@@ -2439,6 +2446,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_K: start_build(9)
 			KEY_U: start_build(3)
 			KEY_L: start_build(12)
+			KEY_W when not ev.ctrl_pressed: start_build(13)
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false

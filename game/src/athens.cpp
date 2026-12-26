@@ -153,6 +153,7 @@ CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
         case 8: kind = BuildingKind::Workshop, cost = a.workshop_cost, limit = a.max_workshops; break;
         case 9: kind = BuildingKind::Tannery, cost = config_.tannery.athens_tannery_bronze, limit = 1; break;
         case 12: kind = BuildingKind::Library, cost = a.library_silver, limit = 1; break;
+        case 13: kind = BuildingKind::House, cost = a.house_silver, limit = config_.economy.max_houses; break;
         case 10:  // only the scarce economy has raw ore to refine
             if (!config_.economy.scarce) return CommandResult::Invalid;
             kind = BuildingKind::Craftsman, cost = config_.adamant.craftsman_silver, limit = 1;
@@ -172,8 +173,10 @@ CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
     for (const auto& [id, b] : buildings_)
         if (b.hp > 0 && distance(b.pos, c.target) < kClearance) return CommandResult::Invalid;
     if (free_build(player_index, kind)) cost = 0;
-    if (p.bronze < cost) return CommandResult::CannotAfford;
+    const int bars = kind == BuildingKind::House ? 1 : 0;
+    if (p.bronze < cost || p.adamant < bars) return CommandResult::CannotAfford;
     p.bronze -= cost;
+    p.adamant -= bars;
     Building b;
     b.id = new_id();
     b.kind = kind;
