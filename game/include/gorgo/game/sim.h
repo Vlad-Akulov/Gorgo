@@ -813,9 +813,11 @@ private:
     void tick_buildings(float dt);
     void tick_economy(float dt);
     std::vector<uint32_t> surplus_workers(uint8_t player, const std::vector<uint32_t>& ordered, Vec2 at) const;
+    float work_reach(const Building& b) const;       // how close a Worker must be to count as working it
     uint32_t job_at(uint8_t player, Vec2 at) const;  // what an order onto this spot puts a Worker to; 0 for nothing
     bool job_spot(const Unit& u, Vec2& pos, float& reach) const;  // false once there is no such job any more
     void work(Unit& u);
+    void builders_done(const Building& done);  // the building just finished: who works it, who moves on
     void next_job(Unit& u);  // the building it was raising is done
     void tick_mines(float dt);
     void tick_match(float dt);
