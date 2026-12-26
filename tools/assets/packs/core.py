@@ -172,7 +172,7 @@ def sawmill(m, A, B):
         m.cyl(A, (x, y, 1.2), 0.27, 2.4, 8, rot=(-math.pi / 2, 0, 0))
         m.cyl(B, (x, y, 1.24), 0.19, 2.48, 8, rot=(-math.pi / 2, 0, 0))
     for k in range(4):  # planks
-        m.box(B, (2.3, 0.02 + 0.2 * k, 0.1 + 0.08 * (k % 2)), (0.9, 0.14, 2.0))
+        m.box(B, (2.3, 0.14 * k, 0.1 + 0.08 * (k % 2)), (0.9, 0.14, 2.0))  # stacked, plank on plank
     _face_camera(m)
 
 

@@ -34,7 +34,7 @@ var master_db := -4.0
 const NAMES := ["throw", "hit", "kill", "hurt", "rattle", "screech", "snatch", "snarl", "mark", "trap_arm", "trap_spikes", "trap_fire", "sling", "ballista", "tock", "growl", "drum", "bird",
 	"cicada", "bash", "ready", "creak", "jump", "land", "clank", "twang", "heave", "crumble", "hoof", "bellow", "plant", "hammer", "gong", "thebes_select", "thebes_order", "athens_select",
 	"athens_order", "hero_down", "respawn", "palladium", "event_horn", "horn", "lament", "fanfare", "pick", "bell", "triumph", "roar", "shimmer", "omen", "thunder", "quake", "torrent",
-	"godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz", "beast_hurt", "beast_die", "beast_roar", "hydra_roar", "hydra_hiss", "hydra_sear", "hydra_regrow", "beacon_lit",
+	"godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz", "beast_hurt", "beast_die", "beast_roar", "typhon_roar", "hydra_roar", "hydra_hiss", "hydra_sear", "hydra_regrow", "beacon_lit",
 	"step", "howl", "rain", "tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "ore", "anvil", "ignite",
 	"snuff", "ship", "loss", "parry",
 	"standard_dock", "standard_fall", "bless_ares", "bless_athena", "bless_apollo", "bless_hermes", "bless_artemis", "riddle", "riddle_lost",
@@ -1005,6 +1005,14 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.9)
 			_noise(b, 0.0, 0.8, 0.45, 0.1, 3.0, 0.1)
 			_tone(b, 0.0, 0.8, 150.0, 100.0, 0.5, 1, 2.5)
+		"typhon_roar":  # Typhon: a bellow from under the earth, a hundred hissing throats and a rumble of storm
+			b = _buf(2.2)
+			_tone(b, 0.0, 1.9, 72.0, 38.0, 0.7, 1, 1.1)
+			_tone(b, 0.1, 1.7, 110.0, 55.0, 0.45, 1, 1.3)
+			_tone(b, 0.2, 1.2, 233.0, 150.0, 0.2, 1, 2.0)
+			_noise(b, 0.0, 2.1, 0.4, 0.06, 1.2, 0.15)
+			for i in 4:
+				_noise(b, 0.15 + 0.35 * i, 0.6, 0.22, 0.75, 3.0, 0.25)
 		"hydra_roar":   # its waking: a long low bellow with hissing over it, heard across the land
 			b = _buf(2.6)
 			_tone(b, 0.0, 2.2, 95.0, 52.0, 0.6, 1, 1.2)

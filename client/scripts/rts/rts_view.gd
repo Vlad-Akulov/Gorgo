@@ -29,7 +29,7 @@ const GOD_ACTS := {
 	3: "Hermes' market fever: shop prices are up", 4: "Poseidon shakes the earth", 5: "Artemis calls a beast",
 	6: "Hypnos stills all work", 7: "Pan rouses the beasts", 8: "Poseidon wakes the Minotaur",
 	10: "The Plynteria: the shrines are closed", 11: "Zeus takes aim: a bolt is falling",
-	15: "Gaia sends a Giant", 16: "Gaia sends a Giant hunting",
+	15: "Gaia looses Typhon", 16: "Gaia looses Typhon to hunt",
 	19: "Gaia heaves the earth: a crag is rising", 20: "Achelous looses a river", 21: "Poseidon splits the mountain", 22: "Hecate turns the Labyrinth", 23: "Hades is opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
@@ -52,6 +52,7 @@ const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13
 const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge", 12: "library"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const Heading := preload("res://scripts/heading.gd")
+const Typhon := preload("res://scripts/typhon.gd")
 const Crowd := preload("res://scripts/crowd.gd")
 const HydraHeads := preload("res://scripts/hydra_heads.gd")
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
@@ -779,7 +780,9 @@ var _town: Node3D  # the merchants' trading post at the shop spot
 func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "", turns := true) -> void:
 	if not _trade_marks.has(key) and entity != "":
 		var model: Node3D
-		if entity in FpsModels.BEAST_MODELS or entity.begins_with("lernaean_hydra"):  # as the Spartan sees them: sized and moving
+		if entity == "typhon":
+			model = Typhon.new(_gy)
+		elif entity in FpsModels.BEAST_MODELS or entity.begins_with("lernaean_hydra"):  # as the Spartan sees them: sized and moving
 			model = FpsModels.make(entity, FpsModels.beast_placeholder)
 		else:
 			model = Models.instance(entity)
@@ -813,9 +816,7 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 	if turns and not is_nan(way):
 		mark.rotation.y = way
 	if turns and from.distance_to(mark.position) > 0.001 and from != Vector3.ZERO:  # it walks however short the step
-		if entity == "gods_giant":
-			UnitMotion.stride(mark.get_child(0) as Node3D, from.distance_to(mark.position))
-		elif mark.get_child(0).has_meta("legs"):
+		if mark.get_child(0).has_meta("legs"):
 			var walked := float(mark.get_meta("walked", 0.0)) + from.distance_to(mark.position)
 			mark.set_meta("walked", walked)
 			LegRig.trot(mark.get_child(0).get_meta("legs"), walked, 1.0)
@@ -1031,13 +1032,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 			4:  # a trade post: its crates show the stock (o[5])
 				_landmark(key, "post", at)
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
-			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
-				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "gods_giant")
-				var giant := _trade_marks[key] as Node3D
-				var down := int(o[6]) != 0
-				if down and not bool(giant.get_meta("stomping", false)):
-					JankyRoll.stomp(giant.get_child(0) as Node3D)
-				giant.set_meta("stomping", down)
+			10:  # Typhon (no hero or unit can hurt him)
+				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "typhon", false)
+				(_trade_marks[key] as Node3D).get_child(0).call("tell", o, w)
 			33:  # a Standard not yet planted: at the dock, on his back, or lying where he fell
 				if int(o[5]) != 1:  # (planted: its building row draws it)
 					if not _trade_marks.has(key):

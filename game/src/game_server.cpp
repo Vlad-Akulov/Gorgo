@@ -598,10 +598,22 @@ void GameServer::publish() {
         s.x_cm = to_cm(gt.pos.x), s.y_cm = to_cm(gt.pos.y);
         s.owner = kObjGiant;
         s.progress = uint8_t(std::clamp(int(gt.left / std::max(1.0f, config_.sim.gods.giant_s) * 100.0f), 0, 100));
-        s.reserved[0] = gt.hunt;
-        s.reserved[1] = gt.stomp > config_.sim.gods.giant_stomp_s - 0.5f;  // its foot has just come down (the client shows it)
+        const GodConfig& g = config_.sim.gods;
+        const float wind = gt.act == kTyphonStomp ? g.typhon_stomp_wind : gt.act == kTyphonBrood ? g.typhon_brood_wind : g.typhon_rock_wind;
+        s.reserved[0] = gt.act;
+        s.reserved[1] = gt.act ? uint8_t(std::clamp(int((1.0f - gt.act_left / wind) * 100.0f), 0, 100)) : 0;
         s.pack(out);
         upsert(gt.id, kTypeObjective, buf, kNodeStateSize, gt.pos, 0, Faction::None);
+        if (gt.act != kTyphonRock && gt.rock_left <= 0) continue;
+        NodeState mark;
+        mark.x_cm = to_cm(gt.aim.x), mark.y_cm = to_cm(gt.aim.y);
+        mark.owner = kObjTyphonRock;
+        const float total = g.typhon_rock_wind + g.typhon_rock_flight;
+        const float left = gt.act == kTyphonRock ? gt.act_left + g.typhon_rock_flight : gt.rock_left;
+        mark.progress = uint8_t(std::clamp(int((1.0f - left / total) * 100.0f), 0, 100));
+        mark.reserved[0] = gt.rock_left > 0;
+        mark.pack(out);
+        upsert(gt.rock_row, kTypeObjective, buf, kNodeStateSize, gt.aim, 0, Faction::None);
     }
     for (const Sim::Omen& o : sim_->omens()) {  // a god power on its way: kind 13, see schema.h
         NodeState s;
