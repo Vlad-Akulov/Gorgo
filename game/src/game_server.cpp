@@ -80,7 +80,7 @@ void GameServer::reset_match() {
     live_.clear();
     previous_live_.clear();
     work_ids_.clear();  // ids start again with the new world
-    relic_seen_id_ = relic_bearer_ = 0;
+    relic_seen_id_ = relic_bearer_ = relic_drop_id_ = 0;
     over_since_ = empty_since_ = -1;
     tick_clock_ = -1;
     if (config_.monsters) {
@@ -522,6 +522,16 @@ void GameServer::publish() {
             vis_.back().tell = r.robbed;
         } else {
             relic_bearer_ = 0;
+        }
+        if (const auto u = sim_->units().find(r.bearer); r.bearer && u != sim_->units().end()) {  // where he has to take it
+            if (!relic_drop_id_) relic_drop_id_ = sim_->reserve_ids(1);
+            const Vec2 drop = sim_->relic_shrine_of(u->second.owner);
+            s.x_cm = to_cm(drop.x), s.y_cm = to_cm(drop.y);
+            s.owner = kObjRelicDrop, s.progress = 0;
+            s.pack(out);
+            upsert(relic_drop_id_, kTypeObjective, buf, kNodeStateSize, drop, 0, Faction::None);
+        } else {
+            relic_drop_id_ = 0;
         }
     }
     for (const Site& site : sim_->sites()) {

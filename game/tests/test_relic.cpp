@@ -324,3 +324,30 @@ TEST(towers_guard_their_town_from_throws_made_far_off) {
     CHECK(r.sim.towers_guard(*tower, far));
     CHECK(!r.sim.towers_guard(*tower, near));
 }
+
+TEST(relic_a_bearer_stopped_just_short_of_the_spot_sets_it_down) {
+    Rig r;
+    const Vec2 home = r.sim.relic_shrine_of(r.th);
+    const uint32_t id = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, r.sim.relic().pos);
+    r.run(0.2);
+    CHECK(r.sim.relic().bearer == id);  // and on his way home
+    auto halt_short = [&] {
+        Command stop;
+        stop.type = Command::Type::Stop;
+        stop.units = {id};
+        CHECK(r.sim.command(r.th, stop) == CommandResult::Ok);
+        r.sim.place_unit_for_tests(id, r.sim.map().nearest_walkable(home + Vec2{0.0f, -7.0f}));
+        r.run(0.2);
+    };
+    Command away;
+    away.type = Command::Type::Move;
+    away.units = {id};
+    away.target = r.sim.relic().pos;
+    CHECK(r.sim.command(r.th, away) == CommandResult::Ok);
+    halt_short();
+    CHECK(r.sim.relic().bearer == id);  // he was walking somewhere else: passing near is not arriving
+    away.target = home;
+    CHECK(r.sim.command(r.th, away) == CommandResult::Ok);
+    halt_short();
+    CHECK(r.sim.relic().shrine == int(r.th));  // walking to the spot and stopped short of it: that is near enough
+}

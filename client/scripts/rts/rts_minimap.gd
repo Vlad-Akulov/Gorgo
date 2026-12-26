@@ -202,6 +202,12 @@ func _draw() -> void:
 		star.append(star[0])
 		draw_polyline(star, Color(0.05, 0.05, 0.08), 1.2)
 		draw_arc(at, 7.0 + 4.0 * beat, 0.0, TAU, 20, Color(WorldEventsHud.COLORS.get(ev[1], Color.WHITE), 1.0 - beat), 1.5)
+	for drop in view.minimap_relic_drop():  # where our soldier has to take the Palladium: a beating ring
+		var at := _to_px(drop)
+		var beat := fmod(Time.get_ticks_msec() / 900.0, 1.0)
+		draw_circle(at, 2.5, Relic.DROP_COLOR)
+		draw_arc(at, 6.0, 0.0, TAU, 20, Relic.DROP_COLOR, 2.0)
+		draw_arc(at, 6.0 + 7.0 * beat, 0.0, TAU, 24, Color(Relic.DROP_COLOR, 1.0 - beat), 1.5)
 	for r in view.minimap_relic():  # the Palladium: a little statue's plinth and orb, ringed in its holder's colour
 		var at := _to_px(r[0])
 		var ring: Color = UiKit.PALETTES[r[1]].border if UiKit.PALETTES.has(r[1]) and r[1] != 0 else Color(0.75, 0.95, 1.0)
