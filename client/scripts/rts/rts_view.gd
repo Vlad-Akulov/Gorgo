@@ -914,6 +914,38 @@ func minimap_relic() -> Array:
 			out.append([at, int(o[6]), int(o[5]), int(o[4])])
 	return out
 
+## Where our soldier has to take the Palladium; empty unless one of ours carries it.
+func minimap_relic_drop() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == Relic.DROP_KIND and int(o[6]) == Net.me_faction:
+			out.append(Vector2(float(o[2]), float(o[3])))
+	return out
+
+## A flat ring and dot on the ground that beats slowly: the spot itself, seen from above.
+func _relic_drop_mark() -> Node3D:
+	var mark := Node3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Relic.DROP_COLOR
+	var ring := TorusMesh.new()
+	ring.inner_radius = 1.5
+	ring.outer_radius = 1.9
+	var dot := CylinderMesh.new()
+	dot.top_radius = 0.45
+	dot.bottom_radius = 0.45
+	dot.height = 0.1
+	for mesh: Mesh in [ring, dot]:
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		part.material_override = mat
+		part.position.y = 0.25
+		mark.add_child(part)
+	var beat := mark.create_tween().set_loops()
+	beat.tween_property(mark, "scale", Vector3(1.3, 1.0, 1.3), 0.7)
+	beat.tween_property(mark, "scale", Vector3.ONE, 0.7)
+	return mark
+
 ## A ring on the ground and a thin shaft of light over something worth hunting (the Palladium, adamantium on its way),
 ## so that it shows from above behind roofs and in a crowd.
 func _set_beam(node: Node3D, color: Color) -> void:
@@ -989,6 +1021,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])
 		match int(o[1]):
+			Relic.DROP_KIND:
+				if not _trade_marks.has(key):
+					_trade_marks[key] = _relic_drop_mark()
+					add_child(_trade_marks[key])
+				(_trade_marks[key] as Node3D).position = Vector3(at.x, _gy(at.x, at.y), at.y)
+				(_trade_marks[key] as Node3D).visible = int(o[6]) == Net.me_faction
 			39:  # a treasure to carry
 				if not _trade_marks.has(key):
 					_trade_marks[key] = Deer.treasure(int(o[5]))

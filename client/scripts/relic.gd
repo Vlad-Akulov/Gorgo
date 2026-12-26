@@ -3,6 +3,8 @@
 extends RefCounted
 
 const KIND := 2
+const DROP_KIND := 40  # where a carrying soldier has to take it: o[6] = the faction carrying (schema.h kObjRelicDrop)
+const DROP_COLOR := Color(0.4, 0.9, 1.0)
 const LOOSE := 0
 const HERO := 1    # on the Spartan's back
 const BEARER := 2  # on a city soldier's, on its way home

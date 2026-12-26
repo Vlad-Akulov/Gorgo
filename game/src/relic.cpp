@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "gorgo/game/sim.h"
+#include "sim_tuning.h"
 
 namespace gorgo::game {
 
@@ -96,7 +97,11 @@ void Sim::tick_relic(float dt) {
         else if (u->second.hp <= 0 || in_maze(u->second.pos)) lie(u->second.pos);
         else {
             r.pos = u->second.pos;
-            if (distance(r.pos, relic_shrine_of(u->second.owner)) <= c.relic_shrine_reach)
+            // (A walker stopped by a stall or a wall counts itself arrived up to tuning::kCrowdArrive short: if it was
+            // walking here, that is near enough.)
+            const Vec2 home = relic_shrine_of(u->second.owner);
+            const bool stopped = u->second.order == Unit::Order::Idle && distance(u->second.goal, home) <= c.relic_shrine_reach;
+            if (distance(r.pos, home) <= (stopped ? tuning::kCrowdArrive : c.relic_shrine_reach))
                 r.shrine = u->second.owner, r.pos = relic_shrine_of(u->second.owner), r.bearer = 0, r.taking = 0, r.robbed = -1;
         }
         return;

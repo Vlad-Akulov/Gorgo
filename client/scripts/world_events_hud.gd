@@ -911,7 +911,7 @@ func _watch_relic(objectives: Array) -> void:
 		Relic.HERO:
 			_say(("The Palladium is yours: %s. Keep it, or give it to a city at the Exchange" if mine else "The Spartan has the Palladium: %s. Cut him down to free it") % boon, col, URGENT)
 		Relic.BEARER:
-			_say("Your soldier has the Palladium: bring it home, and %s" % boon if mine else "%s are carrying the Palladium home: cut down the bearer to stop them" % who, col, URGENT)
+			_say("Your soldier has the Palladium: take it to the blue ring, and %s" % boon if mine else "%s are carrying the Palladium home: cut down the bearer to stop them" % who, col, URGENT)
 		Relic.HOME:
 			_say("The Palladium is in your keeping: %s. Guard it" % boon if mine else "%s hold the Palladium: %s. Stand at it unguarded to take it" % [who, boon], col, URGENT)
 
