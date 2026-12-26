@@ -52,7 +52,7 @@ static func make(entity: String, fallback: Callable) -> Node3D:
 const HydraRig := preload("res://scripts/hydra_rig.gd")
 const MonsterRig := preload("res://scripts/monster_rig.gd")
 const SkinnedMonster := preload("res://scripts/skinned_monster.gd")
-const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore", "monster_cyclops", "monster_harpy", "monster_griffin", "monster_spartos", "monster_shade", "monster_brood", "wolf_pack_wolf"]  # 13: the golden deer (deer.gd)
+const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore", "monster_cyclops", "monster_harpy", "monster_griffin", "monster_spartos", "monster_shade", "monster_brood", "wolf_pack_wolf", "wolf_pack_wolf", "nemean_lion"]  # 13 to 15: the golden deer, the jar, the bronze bull (deer.gd)
 const FLIGHT_HEIGHT := [0.0, 1.2, 2.5, 4.0]  # kFlightHeight (objectives.h)
 ## The long-bodied beasts by their number in BEAST_MODELS: half length and half width of what stands on the ground.
 const BEAST_SPANS := {0: Vector2(1.0, 0.5), 1: Vector2(0.8, 0.35), 2: Vector2(1.2, 0.5), 4: Vector2(1.3, 0.9),

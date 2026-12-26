@@ -48,6 +48,7 @@ void Sim::draw_world_events() {
         if (k == WorldEventKind::OlympusFavor && !has_gods()) continue;
         if (world_event_retired(k)) continue;
         if (world_event_is_disaster(k) && config_.match_seconds < 300.0f) continue;  // no room for one (test matches)
+        if (k == WorldEventKind::ErisApple && players_.size() < 3) continue;  // no two others to set at odds
         if ((k == WorldEventKind::OlympicTruce || k == WorldEventKind::ApolloPlague) && players_.size() < 2) continue;  // nobody to deal with
         pool.push_back(k);
     }
@@ -121,6 +122,11 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::Forge: return c.forge_s;
         case WorldEventKind::MidasGold: return c.gold_s;
         case WorldEventKind::GoldenHind: return c.hind_s;
+        case WorldEventKind::PandoraJar: return c.jar_s;
+        case WorldEventKind::BronzeBull: return c.bull_s;
+        case WorldEventKind::GoldenFleece: return c.fleece_s;
+        case WorldEventKind::Thunderbolt: return c.bolt_s;
+        case WorldEventKind::ErisApple: return c.apple_s;
         default: return 0;
     }
 }
@@ -165,7 +171,7 @@ void Sim::tick_gold(WorldEvent& e, float dt) {
 void Sim::tick_hind(float dt) {
     const WorldEventConfig& c = config_.world_events;
     for (auto& [id, b] : beasts_) {
-        if (!b.golden || b.hp <= 0) continue;
+        if (b.prize != kPrizeHind || b.hp <= 0) continue;
         float near = 24.0f;
         Vec2 from{};
         bool chased = false;
@@ -251,7 +257,8 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
         b.kind = 1;  // moves and is struck as a small beast; drawn as the deer
         b.home = b.pos = e.pos = map_->nearest_walkable({(0.3f + 0.4f * world_rand()) * w, (0.3f + 0.4f * world_rand()) * h});
         b.hp = c.hind_hp;
-        b.summoned = b.golden = true;
+        b.summoned = true;
+        b.prize = kPrizeHind;
         beasts_[b.id] = b;
     }
     e.left = e.total;
@@ -267,6 +274,7 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
             beasts_[b.id] = b;
         }
     }
+    if (int(k) >= int(WorldEventKind::PandoraJar)) start_prize(e);
     world_events_.push_back(e);
     ++world_event_count_;
     emit({Event::Type::WorldEvent, uint32_t(k), uint32_t(std::clamp(int(e.total), 0, 255)), e.pos, {}, 1});
@@ -277,6 +285,7 @@ void Sim::tick_world_events(float dt) {
     if (!c.enabled || phase_ != kPhaseRunning) return;
     if (!world_drawn_) draw_world_events(), schedule_world_event();
     world_clock_ += dt;
+    if (strife_left_ > 0 && (strife_left_ -= dt) <= 0) end_strife();
     if (c.take_turns && nation_turn_at_ > 0 && world_clock_ >= nation_turn_at_) nation_turn_at_ = 0, nation_turn();
     for (WorldEvent& e : world_events_) {
         e.left -= dt;
@@ -331,11 +340,24 @@ void Sim::tick_world_events(float dt) {
         if (e.kind == WorldEventKind::ApolloPlague) tick_plague(e, dt);
         if (e.kind == WorldEventKind::OlympicTruce) tick_truce(e);
         if (e.kind == WorldEventKind::MidasGold) tick_gold(e, dt);
+        if (e.kind == WorldEventKind::PandoraJar) {
+            bool there = false;
+            for (const auto& [id, b] : beasts_) there |= b.hp > 0 && (b.prize == kPrizeJar || b.prize == kPrizeSwarm);
+            if (!there) e.left = std::min(e.left, 0.0f);
+        }
+        if (e.kind == WorldEventKind::BronzeBull) {
+            tick_bull(dt);
+            bool there = false;
+            for (const auto& [id, b] : beasts_)
+                if (b.prize == kPrizeBull && b.hp > 0) there = true, e.pos = b.pos;
+            if (!there) e.left = std::min(e.left, 0.0f);
+        }
+        if (e.kind == WorldEventKind::GoldenFleece || e.kind == WorldEventKind::Thunderbolt || e.kind == WorldEventKind::ErisApple) tick_treasure(e, dt);
         if (e.kind == WorldEventKind::GoldenHind) {
             tick_hind(dt);
             bool loose = false;
             for (const auto& [id, b] : beasts_) {
-                if (!b.golden || b.hp <= 0) continue;
+                if (b.prize != kPrizeHind || b.hp <= 0) continue;
                 loose = true;
                 e.pos = b.pos;  // the minimap's star follows it
             }
@@ -359,7 +381,10 @@ void Sim::tick_world_events(float dt) {
         }
         if (it->kind == WorldEventKind::OlympicTruce) end_truce();
         if (it->kind == WorldEventKind::MidasGold) gold_.clear();
-        if (it->kind == WorldEventKind::GoldenHind) std::erase_if(beasts_, [](const auto& b) { return b.second.golden; });
+        if (it->kind == WorldEventKind::PandoraJar) std::erase_if(beasts_, [](const auto& b) { return b.second.prize == kPrizeJar || b.second.prize == kPrizeSwarm; });
+        if (it->kind == WorldEventKind::BronzeBull) std::erase_if(beasts_, [](const auto& b) { return b.second.prize == kPrizeBull; });
+        if (it->kind == WorldEventKind::GoldenFleece || it->kind == WorldEventKind::Thunderbolt || it->kind == WorldEventKind::ErisApple) treasure_ = {};
+        if (it->kind == WorldEventKind::GoldenHind) std::erase_if(beasts_, [](const auto& b) { return b.second.prize == kPrizeHind; });
         if (it->kind == WorldEventKind::BoreasWinter)
             for (auto& [id, h] : heroes_) h.freezing = false;
         if (it->kind == WorldEventKind::CirceDraught || it->kind == WorldEventKind::RestlessDead) end_circe();  // the conjured go

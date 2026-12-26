@@ -1351,6 +1351,12 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		var pos := Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3]))  # on the ground: a hill lifts it (beasts stood at 0 and waded into hills)
 		var e: Dictionary
 		match kind:
+			39:  # a treasure to carry
+				var what := int(o[5])
+				e = _ensure(id, "treasure%d" % what, func() -> Node3D: return Deer.treasure(what))
+				((e["node"] as Node3D).get_node("held") as Node3D).position.y = 2.4 if int(o[6]) != 0 else 0.0
+				_set_target(e, pos, 0.0, 0, false)
+				seen[id] = true
 			38:  # a heap of Midas' gold
 				e = _ensure(id, "gold", func() -> Node3D: return SiteProps.gold_heap())
 				(e["node"] as Node3D).position = pos
@@ -1367,8 +1373,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 						var body := FpsModels.make(model, FpsModels.beast_placeholder)
 						body.set_meta("legs", LegRig.rig_beast(model, body))
 						return body)
-					if bk == Deer.KIND:
-						Deer.dress(e["node"])
+					if bk >= Deer.KIND:
+						Deer.dress(e["node"], bk)
 					e["rigged"] = bk >= 4  # it strikes with its own necks, tail or breath, without tipping over
 					if e["fresh"] and str(kept.get("tag", "")).begins_with("beast"):
 						for k in ["yaw", "seen_hp", "winding", "trod", "trod_ms"]:
