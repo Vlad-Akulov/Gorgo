@@ -13,6 +13,7 @@ const GodFx := preload("res://scripts/god_fx.gd")
 var _god_fx: GodFx
 const Circe := preload("res://scripts/circe.gd")
 const JankyRoll := preload("res://scripts/janky_roll.gd")
+const ARROW_SPINS := 1.0  # turns a second, when there is nothing to seek
 const Gorgon := preload("res://scripts/gorgon.gd")
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
 # offsets come from; it is built for a 78 degree vertical FOV, -Z forward).
@@ -345,13 +346,15 @@ func _hold_arrow(dt: float) -> void:
 	var below := MazeView.inside(at.x) or HadesView.inside(at.x)
 	var sought: Dictionary = Sites.sought(Net.world, Net.me_player, at) if asked and not below else {}
 	if asked and not _arrow_asked:
-		var said := "Apollo's arrow lies still down here" if below else ("Apollo's arrow finds nothing to seek" if sought.is_empty() else "Apollo's arrow seeks %s" % sought.name)
+		var said := "Apollo's arrow lies still down here" if below else ("Apollo's arrow finds nothing to seek, and spins" if sought.is_empty() else "Apollo's arrow seeks %s" % sought.name)
 		WorldEventsHud.answer(said)
 	_arrow_asked = asked
-	var up: bool = not sought.is_empty() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not Input.is_key_pressed(KEY_SHIFT)
+	var up: bool = asked and not below and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not Input.is_key_pressed(KEY_SHIFT)
 	var bearing := 0.0
 	if not sought.is_empty():
 		bearing = wrapf(((sought.at as Vector2) - at).angle() - _yaw, -PI, PI)
+	else:  # nowhere to be: round and round
+		bearing = wrapf(Time.get_ticks_msec() / 1000.0 * TAU * ARROW_SPINS, -PI, PI)
 	_arrow.point(up, bearing, dt)
 	if _vm_shield != null:
 		_vm_shield.visible = not _arrow.raised()

@@ -38,7 +38,7 @@ unplayed guesses (`WorldEventConfig`).
 
 Hold **R** and Apollo's golden arrow lies in his off hand and turns toward what he is sent to: his great work's shrine,
 his Standard (waiting at the dock or fallen), Selene's moonstone, a watch-fire he has cause to put out, the wolves or the port's
-fair, and with none of those the nearest trade post. It gives no distance and lies still in the Labyrinth. News and the
+fair. With none of those it spins. It gives no distance and lies still in the Labyrinth. News and the
 Alt text name the place by which way it is and what it is near. Code: `client/scripts/sites.gd`,
 `client/scripts/fps/golden_arrow.gd`.
 
