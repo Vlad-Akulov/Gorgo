@@ -17,6 +17,7 @@ const Construction := preload("res://scripts/construction.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
 var _god_fx: GodFx
 const Circe := preload("res://scripts/circe.gd")
+const JankyRoll := preload("res://scripts/janky_roll.gd")
 const Gorgon := preload("res://scripts/gorgon.gd")
 const OrderFlash := preload("res://scripts/rts/order_flash.gd")
 
@@ -789,6 +790,24 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 
 
 ## A monster's health (the server sends it as a percentage), shown once it has been hurt.
+## The werewolf's tumble (janky_roll.gd), on the model inside its mark, which has already jumped to where it lands.
+func _roll(mark: Node3D, from: Vector3, rolling: bool) -> void:
+	var begins := rolling and not bool(mark.get_meta("rolling", false)) and from != Vector3.INF
+	mark.set_meta("rolling", rolling)
+	if not begins:
+		return
+	var model := mark.get_child(0) as Node3D
+	var rest := model.transform
+	var back := from - mark.position
+	var turn := JankyRoll.way(from, mark.position, model.global_basis)
+	var tumble := model.create_tween()
+	tumble.tween_method(func(t: float) -> void:
+		model.transform = rest
+		var at := model.position
+		JankyRoll.pose(model, at + mark.basis.inverse() * back, at, t, turn), 0.0, JankyRoll.TIME, JankyRoll.TIME)
+	tumble.tween_callback(func() -> void: model.transform = rest)
+
+
 func _beast_bar(mark: Node3D, frac: float, alt: float) -> void:
 	if not mark.has_node("Health"):
 		var made := _make_bar("beast")
@@ -873,7 +892,10 @@ func _update_trade_marks(w: Dictionary) -> void:
 				var bk := FpsModels.beast_kind(o)
 				var model: String = FpsModels.BEAST_MODELS[bk]
 				var mark_key := "%s_%d" % [key, bk]
+				var rolled_from := (_trade_marks[mark_key] as Node3D).position if _trade_marks.has(mark_key) else Vector3.INF
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk >= 10 else 0.8, 0.9 if bk >= 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
+				if bk == 3:
+					_roll(_trade_marks[mark_key], rolled_from, ((int(o[5]) >> 2) & 3) != 0)
 				if bk == 10 or bk == 11:
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
 				elif bk == 8 or bk == 9:  # a flier rides at the height the server gives it

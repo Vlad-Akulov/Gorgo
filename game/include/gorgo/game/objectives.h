@@ -98,7 +98,8 @@ struct Beast {
     float winded = 0;       // standing spent after a rush that failed: hits count double
     float burn = 0, burn_acc = 0, chill = 0;  // weapon effects, as on a unit
     uint8_t burn_owner = 0;
-    uint8_t alt = 0;        // a flier's height level (kFlightHeight)
+    float dodge_cd = 0;     // the werewolf's roll out of a throw's way
+    uint8_t alt = 0;        // a flier's height level (kFlightHeight); a werewolf: 1 while it rolls
     float low_left = 0;     // seconds it is still down after a swoop
     Vec2 rock;              // the cyclops's boulder, while it rolls (along rush_dir)
     float rock_left = 0;    // seconds of roll left in it
@@ -149,6 +150,7 @@ inline constexpr float kChainWindup = 0.45f, kBoneWindup = 0.7f;
 inline constexpr int kChopDamage = 28;
 inline constexpr float kPileTime = 3.5f;
 inline constexpr int kRisenPercent = 40;    // of its health, when it stands up again
+inline constexpr float kDodgeEvery = 2.5f, kRollTime = 0.4f;  // the werewolf: seconds between rolls, and one roll
 inline bool beast_flies(uint8_t k) { return k == kHarpy || k == kGriffin; }
 // A flier's height off the ground by its level (two bits on the wire): down in a swoop, or high, out of a blade's reach.
 inline constexpr float kFlightHeight[4] = {0.0f, 1.2f, 2.5f, 4.0f};
