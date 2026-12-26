@@ -149,8 +149,9 @@ void Sim::settle_ground() {
     for (auto& [id, h] : heroes_)
         if (!in_maze(h.pos) && !map_->walkable(h.pos)) h.pos = map_->nearest_walkable(h.pos);
     for (auto& [id, b] : beasts_) {
-        if (!map_->walkable(b.pos)) b.pos = map_->nearest_walkable(b.pos);
-        if (!map_->walkable(b.home)) b.home = map_->nearest_walkable(b.home);
+        // The Labyrinth lies off the map, so none of it is "walkable": leave its beasts below.
+        if (!in_maze(b.pos) && !map_->walkable(b.pos)) b.pos = map_->nearest_walkable(b.pos);
+        if (!in_maze(b.home) && !map_->walkable(b.home)) b.home = map_->nearest_walkable(b.home);
     }
 }
 
