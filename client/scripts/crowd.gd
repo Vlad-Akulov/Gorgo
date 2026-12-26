@@ -76,8 +76,9 @@ func _process(_dt: float) -> void:
 		var mi := p.mi
 		if not mi.is_visible_in_tree():
 			continue
-		# What a mesh looks like seldom changes: each is asked every fourth frame (a flash shows that much late at most).
-		if p.batch == null or ((_frame + kept) % LOOK_EVERY == 0 and (mi.mesh != p.mesh or mi.material_override != p.paint or mi.material_overlay != p.coat or mi.cast_shadow != p.shadow)):
+		# What a mesh looks like seldom changes: each is asked every fourth frame. Not its overlay, which is the hit flash:
+		# that lasts only a few frames, and every part of a body must show it together.
+		if p.batch == null or mi.material_overlay != p.coat or ((_frame + kept) % LOOK_EVERY == 0 and (mi.mesh != p.mesh or mi.material_override != p.paint or mi.cast_shadow != p.shadow)):
 			p.mesh = mi.mesh
 			p.paint = mi.material_override
 			p.coat = mi.material_overlay
@@ -90,7 +91,8 @@ func _process(_dt: float) -> void:
 			p.at = at
 			# The renderer lights a squashed instance wrongly, so a body that is buckling in death draws itself.
 			p.squashed = p.can_squash and _squashed(at.basis)
-		var alone := p.squashed
+		# So does one wearing a shader of its own (a shade's sways and fades by where its own node is).
+		var alone := p.squashed or p.paint is ShaderMaterial
 		if alone != p.alone:
 			p.alone = alone
 			mi.layers = 1 if alone else 0
