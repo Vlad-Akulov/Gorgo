@@ -93,7 +93,7 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Three watch-fires | everyone else earns nothing; 5 s to douse one | Fair, or a match-ender? |
 | Hydra | wakes a fifth of the way in; 10 s to sear a stump; 2 bars | Beatable alone? |
 | Minotaur | 10% faster, 3 charges, a wall broken at most every 20 s | Can you dodge it? |
-| Pikemen | 60 hp, 10 damage, 3 silver + 1 Arm | Worth it against the Spartan? |
+| Pikemen | 160 hp, 10 damage, 3 silver + 1 Arm | Worth it against the Spartan? |
 | Spartos | two leaps, then splinters; 28 and 20 damage | Readable? |
 | Standard | 40 Drachma; 1 Kleos every 4 s; a foe takes it in 6 s | Can you keep one standing? |
 | Palladium | taken from a shrine in 6 s with no keeper within 10 m | Too easy or too hard to steal? |

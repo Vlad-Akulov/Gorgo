@@ -901,7 +901,7 @@ func _on_world() -> void:
 		Shade.dress((e["node"] as Node3D).get_child(0), u.size() > 10 and int(u[10]) != 0)
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
-		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)] * (5 if giant else 1)  # kinds 1..11, as in rts_view
+		e["max_hp"] = Models.UNIT_HP[clampi(kind - 1, 0, 10)] * (5 if giant else 1)
 		e["busy"] = (int(u[7]) & 0x07) == 4
 		e["order"] = (int(u[7]) & 0x07) % 4  # (4: standing at a job or route)
 		if kind == 4:

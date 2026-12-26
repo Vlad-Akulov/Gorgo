@@ -33,7 +33,7 @@ const GOD_ACTS := {
 	19: "Gaia heaves the earth: a crag is rising", 20: "Achelous looses a river", 21: "Poseidon splits the mountain", 22: "Hecate turns the Labyrinth", 23: "Hades is opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
-const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 240, "unit9": 320, "unit10": 200, "unit11": 110, "farm": 500, "field": 500, "sawmill": 500, "standard": 500, "tower": 600, "hero": 100}
+const MAX_HP := {"farm": 500, "field": 500, "sawmill": 500, "standard": 500, "tower": 600, "hero": 100}
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
@@ -638,7 +638,7 @@ func _on_world(w) -> void:
 		e["owner"] = owner
 		if fresh:
 			Models.dress_unit(e.model, kind, owner)
-		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind] * (5 if giant else 1), int(row[6]))
+		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), Models.UNIT_HP[kind - 1] * (5 if giant else 1), int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var precious := Models.precious(int(row[7]))
 		var order := int(row[7]) & 0x07  # 4: standing, but a Worker with a job or a Trader with a route
