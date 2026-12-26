@@ -474,10 +474,10 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
         s.owner = kObjBeast;
-        const int whole_hp = b.restless ? config_.sim.world_events.dead_hp : int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp * b.might);
+        const int whole_hp = b.prize == kPrizeHind ? config_.sim.world_events.hind_hp : b.prize == kPrizeJar ? config_.sim.world_events.jar_hp : b.prize == kPrizeBull ? config_.sim.world_events.bull_hp : b.restless ? config_.sim.world_events.dead_hp : int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp * b.might);
         s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, whole_hp), 0, 100));
         // reserved[0]: 1 = dead, 2 = its jaws have just closed (the client lunges), 4|8 = a flier's height level, high four bits = a kind past the Hydra
-        s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (b.golden ? kWireHind << 4 : b.kind > kHydra ? b.kind << 4 : 0) | ((b.alt & 3) << 2));
+        s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (b.prize == kPrizeHind ? kWireHind << 4 : b.prize == kPrizeJar ? kWireJar << 4 : b.prize == kPrizeBull ? kWireBull << 4 : b.kind > kHydra ? b.kind << 4 : 0) | ((b.alt & 3) << 2));
         s.reserved[1] = uint8_t(int(b.chasing) | ((int(b.kind) & 3) << 1) | (b.windup > 0 ? 8 : 0) | ((b.kind == kHarpy ? b.loot_drachma + b.loot_pelts > 0 : b.winded > 0) ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         if (b.kind == kHydra)  // bit 128 marks it (the kind bits hold 0 to 3); 16 = stumps open
             s.reserved[1] = uint8_t(128 | int(b.chasing) | (std::any_of(std::begin(b.heads), std::end(b.heads), [](const HydraHead& h) { return h.windup > 0; }) ? 8 : 0) | (b.regrow > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
@@ -699,6 +699,15 @@ void GameServer::publish() {
             if (bearer_ids_.find(d.row) == bearer_ids_.end()) bearer_ids_[d.row] = sim_->reserve_ids(1);
             upsert(bearer_ids_[d.row], kTypeObjective, buf, kNodeStateSize, *held, 0, Faction::None);
         }
+    }
+    if (const Sim::Treasure& t = sim_->treasure(); t.id) {  // kind 39
+        NodeState s;
+        s.x_cm = to_cm(t.pos.x), s.y_cm = to_cm(t.pos.y);
+        s.owner = kObjTreasure;
+        s.reserved[0] = t.kind;
+        s.reserved[1] = t.carrier != 0;
+        s.pack(out);
+        upsert(t.id, kTypeObjective, buf, kNodeStateSize, t.pos, 0, Faction::None);
     }
     for (const Sim::Gold& g : sim_->gold()) {  // kind 38
         NodeState s;

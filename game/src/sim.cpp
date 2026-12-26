@@ -1203,7 +1203,6 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
         return;
     }
     if (b.kind == BuildingKind::Standard) return;  // not struck down: taken, by holding its ground (standard.cpp)
-    if (amount > 0 && blessed(attacker_player, PactBoon::WoodenHorse)) amount *= config_.world_events.horse_times;
     if (amount > 0 && blessed(b.owner, PactBoon::AmphionWalls)) amount = std::max(1, amount * config_.world_events.amphion_pct / 100);
     b.hp -= amount;
     b.hurt = 0.15f;
@@ -1290,8 +1289,10 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
             const bool below = in_labyrinth(h.pos);
             const int pct = below ? kDeathLossPctBelow : kDeathLossPct;
             const auto lose = [pct](int& n) { n -= (n * pct + 99) / 100; };
-            lose(p.goods), lose(p.pelts), lose(p.adamant);
-            p.drachma = p.drachma * (100 - pct) / 100;
+            if (!blessed(h.owner, PactBoon::Homecoming)) {  // Athena brings him home with what he carried (not his name)
+                lose(p.goods), lose(p.pelts), lose(p.adamant);
+                p.drachma = p.drachma * (100 - pct) / 100;
+            }
             p.delve = 0;
             add_kleos(p.faction, -std::min(kleos(p.faction), below ? kDeathKleosBelow : kDeathKleos), {below ? "died in the Labyrinth" : "died"});
         }

@@ -5,7 +5,7 @@ Each is offered once, so a match shows a different handful. They have 10 minutes
 
 | Seat | Quest | God | To do | Reward for the match |
 | --- | --- | --- | --- | --- |
-| Sparta | Night raid | Athena | in one life, walk into the middle of Thebes, then Athens, then back to camp | three times the damage to buildings |
+| Sparta | Night raid | Athena | in one life, walk into the middle of Thebes, then Athens, then back to camp | dying costs him no drachma, goods, pelts or adamantium (Kleos still) |
 | Sparta | Calydonian Boar | Artemis | slay a giant boar at the shrine farthest from camp, striking the last blow | every kill heals him 15 |
 | Thebes | Harmonia's Necklace | Hephaestus | one unit takes it at the farthest shrine and walks it home; if it falls, it goes back | a bar of adamantium every 90 s |
 | Thebes | Amphion's Lyre | Apollo | 3 Drummers together at the farthest shrine (needs a Pit) | buildings take half damage |

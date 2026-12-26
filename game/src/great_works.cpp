@@ -34,7 +34,7 @@ constexpr Work kWorks[] = {
     {Faction::Thebes, PactTask::Raise, &WorldEventConfig::teeth_people, PactBoon::Teeth},
     {Faction::Athens, PactTask::Cargo, &WorldEventConfig::bounty_cargo, PactBoon::Bounty},
     {Faction::Merchants, PactTask::Cargo, &WorldEventConfig::monopoly_cargo, PactBoon::Monopoly},
-    {Faction::Sparta, PactTask::NightRaid, &WorldEventConfig::raid_stops, PactBoon::WoodenHorse},
+    {Faction::Sparta, PactTask::NightRaid, &WorldEventConfig::raid_stops, PactBoon::Homecoming},
     {Faction::Sparta, PactTask::BoarHunt, &WorldEventConfig::quarry, PactBoon::Hunter},
     {Faction::Thebes, PactTask::Necklace, &WorldEventConfig::necklace_legs, PactBoon::HarmoniaGift},
     {Faction::Thebes, PactTask::Lyre, &WorldEventConfig::lyre_drums, PactBoon::AmphionWalls},

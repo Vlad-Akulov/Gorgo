@@ -989,6 +989,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])
 		match int(o[1]):
+			39:  # a treasure to carry
+				if not _trade_marks.has(key):
+					_trade_marks[key] = Deer.treasure(int(o[5]))
+					add_child(_trade_marks[key])
+				(_trade_marks[key] as Node3D).position = Vector3(at.x, _gy(at.x, at.y), at.y)
+				((_trade_marks[key] as Node3D).get_node("held") as Node3D).position.y = 2.4 if int(o[6]) != 0 else 0.0
 			38:  # a heap of Midas' gold
 				if not _trade_marks.has(key):
 					_trade_marks[key] = SiteProps.gold_heap()
@@ -1000,8 +1006,8 @@ func _update_trade_marks(w: Dictionary) -> void:
 				var mark_key := "%s_%d" % [key, bk]
 				var rolled_from := (_trade_marks[mark_key] as Node3D).position if _trade_marks.has(mark_key) else Vector3.INF
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk >= 10 else 0.8, 0.9 if bk >= 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
-				if bk == Deer.KIND:
-					Deer.dress((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D)
+				if bk >= Deer.KIND:
+					Deer.dress((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D, bk)
 				if bk == 3:
 					_roll(_trade_marks[mark_key], rolled_from, ((int(o[5]) >> 2) & 3) != 0)
 				if bk == 10 or bk == 11:

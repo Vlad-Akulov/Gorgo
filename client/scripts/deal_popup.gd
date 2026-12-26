@@ -61,7 +61,7 @@ const BOONS := [  # [symbol, name, text]
 	["pop", "Ares' Dragon Teeth", "every enemy soldier your city kills rises again as a shade that fights for you"],
 	["goods", "Demeter's Bounty", "your Farms grow with no Workers and your Workshops forge with no Grain"],
 	["silver", "Hermes' Monopoly", "whenever either city sells at the port or a post, you are paid half as much again as they are"],
-	["flag", "Athena's Wooden Horse", "you do three times the damage to buildings"],
+	["flag", "Athena's Homecoming", "dying no longer costs you drachma, goods, pelts or adamantium"],
 	["health", "Artemis' Favour", "every man or beast you kill heals you"],
 	["moon", "Hephaestus' Necklace", "a bar of adamantium comes to you every minute and a half"],
 	["home", "Apollo's Walls", "your buildings take half damage, as the walls that rose to Amphion's lyre"],

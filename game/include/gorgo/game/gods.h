@@ -131,7 +131,7 @@ enum class PactTask : uint8_t { Monsters, Soldiers, Douse, Loot, BeaconLit, Carg
 enum class PactBoon : uint8_t { ExtraShot, Damage, Armour, Health, PopRoom, SalesGold, SoldierHealth, ForgeSpeed, March,
                                 Builders, SureBolts, Swift, Cyclopes, Titan, Walls, Sisyphus, Nemean,
                                 Thunder, Teeth, Bounty, Monopoly,
-                                WoodenHorse, Hunter, HarmoniaGift, AmphionWalls, Firebrands, Tribute, Pegasus, Crown };
+                                Homecoming, Hunter, HarmoniaGift, AmphionWalls, Firebrands, Tribute, Pegasus, Crown };
 // A pact is rolled when it is offered (docs/features/god-pacts.md): a boon worth some points, and a task worth the same.
 struct PactTerms {
     PactTask task = PactTask::Monsters;

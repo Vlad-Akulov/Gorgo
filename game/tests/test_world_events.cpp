@@ -1039,7 +1039,7 @@ TEST(a_hunt_is_won_by_the_last_blow_and_lost_to_anyone_else) {
 TEST(every_quest_can_be_offered) {
     const WorldEventConfig c;
     const std::tuple<uint8_t, PactBoon, int> quests[] = {
-        {uint8_t(0), PactBoon::WoodenHorse, c.raid_stops}, {uint8_t(0), PactBoon::Hunter, c.quarry},
+        {uint8_t(0), PactBoon::Homecoming, c.raid_stops}, {uint8_t(0), PactBoon::Hunter, c.quarry},
         {uint8_t(1), PactBoon::HarmoniaGift, c.necklace_legs}, {uint8_t(2), PactBoon::Firebrands, c.torch_legs},
         {uint8_t(2), PactBoon::Tribute, c.league_places}, {uint8_t(3), PactBoon::Pegasus, c.quarry},
         {uint8_t(3), PactBoon::Crown, c.lap_legs}};
@@ -1071,11 +1071,72 @@ TEST(the_boons_and_chases_do_what_they_say_and_hurt_nobody) {
     CHECK_EQ(sim.beasts().size(), beasts + 1);
     uint32_t deer = 0;
     for (const auto& [id, b] : sim.beasts())
-        if (b.golden) deer = id;
+        if (b.prize == kPrizeHind) deer = id;
     const int bars = sim.player(1)->adamant;
     sim.hit_beast_for_tests(deer, 1000, 1);
     CHECK_EQ(sim.player(1)->adamant, bars + 1);
     sim.tick();
     CHECK(!sim.world_event_active(WorldEventKind::GoldenHind));
     CHECK_EQ(sim.beasts().size(), beasts);
+}
+
+TEST(the_prizes_are_fought_over_and_pay_who_wins_them) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.add_player(Faction::Athens, "c", false);
+    sim.begin_match();
+    sim.tick();
+    const auto beast = [&](uint8_t prize) {
+        uint32_t found = 0;
+        for (const auto& [id, b] : sim.beasts())
+            if (b.prize == prize && b.hp > 0) found = id;
+        return found;
+    };
+    const uint32_t athenian = sim.spawn_unit_for_tests(2, UnitKind::Shieldwall, sim.map().start("athens") + Vec2{0.0f, 9.0f});
+    sim.start_world_event(WorldEventKind::PandoraJar);
+    CHECK(beast(kPrizeJar));
+    const int before = sim.kleos(Faction::Thebes);
+    sim.hit_beast_for_tests(beast(kPrizeJar), 1000, 1);
+    CHECK(sim.kleos(Faction::Thebes) > before);
+    CHECK(beast(kPrizeSwarm));
+    for (int t = 0; t < int((cfg.world_events.swarm_s + 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK(!sim.world_event_active(WorldEventKind::PandoraJar) && !beast(kPrizeSwarm));
+
+    sim.start_world_event(WorldEventKind::BronzeBull);
+    sim.hit_beast_for_tests(beast(kPrizeBull), 1, 1);
+    CHECK_EQ(int(sim.beasts().at(beast(kPrizeBull)).mad_at), 1);
+    sim.hit_beast_for_tests(beast(kPrizeBull), 1000, 1);
+    sim.tick();
+    CHECK(!sim.world_event_active(WorldEventKind::BronzeBull));
+
+    sim.start_world_event(WorldEventKind::GoldenFleece);
+    const Vec2 lies = sim.treasure().pos;
+    sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, lies);
+    const int kleos = sim.kleos(Faction::Thebes);
+    for (int t = 0; t < int((cfg.world_events.fleece_hold_s + 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK(sim.kleos(Faction::Thebes) >= kleos + cfg.world_events.fleece_kleos);
+    CHECK(!sim.world_event_active(WorldEventKind::GoldenFleece));
+
+    sim.start_world_event(WorldEventKind::ErisApple);
+    CHECK(sim.units().count(athenian));
+    sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.treasure().pos);
+    for (int t = 0; t < 5; ++t) sim.tick();
+    CHECK(sim.stance(0, Faction::Athens) == Stance::Enemy && sim.stance(2, Faction::Sparta) == Stance::Enemy);
+}
+
+TEST(athenas_homecoming_lets_him_keep_what_he_carries_when_he_dies) {
+    for (const bool blessed : {false, true}) {
+        Third t;
+        if (blessed) t.bless(0, PactBoon::Homecoming);
+        const uint32_t hero = t.sim.heroes().begin()->first;
+        t.sim.give_drachma_for_tests(0, 100);
+        t.sim.give_pelts_for_tests(0, 10);
+        t.sim.damage_hero_for_tests(hero, 100000);
+        CHECK_EQ(t.sim.player(0)->drachma == 100, blessed);
+        CHECK_EQ(t.sim.player(0)->pelts == 10, blessed);
+    }
 }

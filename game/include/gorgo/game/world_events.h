@@ -37,8 +37,13 @@ enum class WorldEventKind : uint8_t {
     Forge = 25,          // every unit is raised for half its silver and wood
     MidasGold = 26,      // heaps of gold fall near everyone's people: walk over one to take it
     GoldenHind = 27,     // Artemis' golden deer runs loose: whoever brings it down takes adamantium
+    PandoraJar = 28,     // break it for silver, and a swarm falls on whoever leads among the others
+    BronzeBull = 29,     // Ares' bull charges whoever struck it last, through anything on the way
+    GoldenFleece = 30,   // carry it long enough and it is yours; whoever carries it drops it when they fall
+    Thunderbolt = 31,    // whoever carries it looses it on the nearest foe
+    ErisApple = 32,      // whoever takes it sets two other sides against each other
 };
-inline constexpr int kWorldEventKinds = 27;
+inline constexpr int kWorldEventKinds = 32;
 
 inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath) && int(k) <= int(WorldEventKind::OlympicTruce); }
 
@@ -124,6 +129,21 @@ struct WorldEventConfig {
     float hind_speed = 7.0f;     // the Spartan outruns it (12), a troop does not
     float hind_run_s = 5.0f, hind_graze_s = 3.0f;
     int hind_kleos = 5;
+    float jar_s = 60.0f;         // Pandora's jar
+    int jar_hp = 250, jar_silver = 60, jar_kleos = 3, jar_swarm = 5;
+    float swarm_s = 30.0f;
+    float bull_s = 60.0f;        // Ares' bronze bull
+    int bull_hp = 500, bull_kleos = 8;
+    float bull_speed = 7.5f, bull_reach = 2.2f;
+    int bull_damage = 30, bull_hero_damage = 15, bull_building_damage = 25;
+    float fleece_s = 90.0f;      // the Golden Fleece: carried this long by one side, all told
+    float fleece_hold_s = 30.0f;
+    int fleece_kleos = 10, fleece_silver = 60;
+    float treasure_reach = 2.0f;
+    float bolt_s = 60.0f;        // Zeus' thunderbolt
+    float bolt_charge_s = 5.0f, bolt_reach = 40.0f;
+    float apple_s = 45.0f;       // Eris' apple
+    float strife_s = 30.0f;
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;
     int wolves = 3;
@@ -183,7 +203,6 @@ struct WorldEventConfig {
     int raid_stops = 3, necklace_legs = 2, torch_legs = 4, lap_legs = 3, league_places = 3, lyre_drums = 3, quarry = 1;
     float boar_might = 9.0f, chimera_might = 7.0f;  // times an ordinary one's health
     float quarry_size = 1.6f;
-    int horse_times = 3;                         // the Spartan's blows on buildings
     int hunter_heal = 15;                        // health for each thing he kills
     float harmonia_s = 90.0f;                    // seconds between her bars of adamantium
     int amphion_pct = 50;                        // of a blow, what a Theban building takes

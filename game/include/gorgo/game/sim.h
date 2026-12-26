@@ -276,6 +276,15 @@ public:
     bool slowed() const { return slow_left_ > 0 || world_event_active(WorldEventKind::Downpour); }  // nobody can hurry
     bool world_event_active(WorldEventKind k) const;
     void start_world_event(WorldEventKind k, float at_most = 1e9f);  // the timer calls this; tests and tools may too
+    static constexpr uint8_t kCarryFleece = 1, kCarryBolt = 2, kCarryApple = 3;
+    struct Treasure {
+        uint32_t id = 0, carrier = 0;  // carrier: a hero or a unit, 0 = it lies on the ground
+        uint8_t kind = 0;
+        Vec2 pos;
+        float since = 0;  // carried this long by the one who has it
+        float held[8] = {};  // ... and by each faction, all told
+    };
+    const Treasure& treasure() const { return treasure_; }
     struct Gold {
         Vec2 pos;
         uint32_t id = 0;
@@ -730,6 +739,20 @@ private:
     void tick_plague(struct WorldEvent& e, float dt);
     void tick_gold(WorldEvent& e, float dt);
     void tick_hind(float dt);
+    void start_prize(WorldEvent& e);
+    void tick_bull(float dt);
+    void tick_treasure(WorldEvent& e, float dt);
+    void prize_taken(const Beast& b, uint8_t attacker);
+    void loose_swarm(Faction breaker);
+    void end_strife();
+    Treasure treasure_;
+    struct Strife {
+        uint8_t player = 0;
+        Faction toward = Faction::None;
+        Stance was = Stance::Neutral;
+    };
+    std::vector<Strife> strife_;
+    float strife_left_ = 0;
     std::vector<Gold> gold_;  // Midas' heaps lying about
     float gold_in_ = 0;
     void tick_truce(struct WorldEvent& e);

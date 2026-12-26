@@ -28,12 +28,17 @@ const LOOKS := {
 	25: {"tint": Color(0.7, 0.3, 0.05, 0.08), "drift": "rise", "n": 35, "col": Color(1.0, 0.6, 0.2)},               # the forge
 	26: {"tint": Color(1.0, 0.8, 0.2, 0.07), "drift": "glint", "n": 50, "col": Color(1.0, 0.85, 0.3)},              # Midas
 	27: {"tint": Color(1.0, 0.85, 0.4, 0.04), "drift": "glint", "n": 16, "col": Color(1.0, 0.9, 0.5)},              # the golden deer
+	28: {"tint": Color(0.4, 0.15, 0.1, 0.08)},                                                                       # Pandora's jar
+	29: {"tint": Color(0.5, 0.25, 0.05, 0.10), "drift": "rise", "n": 20, "col": Color(1.0, 0.6, 0.3)},              # the bronze bull
+	30: {"tint": Color(1.0, 0.85, 0.3, 0.05), "drift": "glint", "n": 24, "col": Color(1.0, 0.9, 0.45)},             # the fleece
+	31: {"tint": Color(0.2, 0.25, 0.45, 0.14), "drift": "glint", "n": 30, "col": Color(0.75, 0.9, 1.0)},            # the thunderbolt
+	32: {"tint": Color(0.3, 0.4, 0.1, 0.08)},                                                                        # Eris' apple
 }
 ## The sound each begins with, after the event horn: name in sfx.gd, pitch.
 const OPENS := {
 	1: ["howl", 1.0], 2: ["shimmer", 1.3], 3: ["bell", 1.2], 5: ["thunder", 0.8], 6: ["thunder", 1.0],
 	8: ["coins", 1.0], 10: ["howl", 0.65], 12: ["godpower", 1.2],
-	13: ["quake", 1.0], 14: ["quake", 0.7], 15: ["squeal", 1.0], 16: ["gorgon", 1.0], 17: ["moan", 1.0], 18: ["revel", 1.0], 19: ["wildfire", 1.0], 20: ["gale", 1.0], 21: ["plague", 1.0], 22: ["truce", 1.0], 23: ["moan", 0.7], 24: ["shimmer", 1.5], 25: ["anvil", 0.8], 26: ["coins", 1.2], 27: ["shimmer", 1.0],
+	13: ["quake", 1.0], 14: ["quake", 0.7], 15: ["squeal", 1.0], 16: ["gorgon", 1.0], 17: ["moan", 1.0], 18: ["revel", 1.0], 19: ["wildfire", 1.0], 20: ["gale", 1.0], 21: ["plague", 1.0], 22: ["truce", 1.0], 23: ["moan", 0.7], 24: ["shimmer", 1.5], 25: ["anvil", 0.8], 26: ["coins", 1.2], 27: ["shimmer", 1.0], 28: ["moan", 1.2], 29: ["howl", 0.55], 30: ["shimmer", 1.2], 31: ["thunder", 1.2], 32: ["bell", 0.8],
 }
 ## kind -> the sound that goes on for as long as it does, and how loud.
 const BEDS := {5: ["rain", -16.0], 6: ["rain", -13.0], 19: ["crackle", -17.0], 20: ["blizzard", -18.0]}
