@@ -552,7 +552,7 @@ namespace gorgo::game {
 
 // A Trader never fights: a city's, or a Merchants' caravan, follows the route it was given (routes.cpp) and nothing else.
 void Sim::tick_trader(Unit& u) {
-    if (u.order == Unit::Order::Idle && port_.exists()) run_route(u);
+    if (u.order == Unit::Order::Idle && u.loading <= 0 && port_.exists()) run_route(u);
 }
 
 }  // namespace gorgo::game

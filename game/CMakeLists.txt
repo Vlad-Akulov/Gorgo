@@ -120,7 +120,7 @@ if(GORGO_NET_TESTS)
         tests/test_goods.cpp
         tests/test_deals.cpp
         tests/test_descent.cpp
-        tests/test_fires.cpp tests/test_bot_rivalry.cpp tests/test_kleos_log.cpp
+        tests/test_fires.cpp tests/test_bot_rivalry.cpp tests/test_kleos_log.cpp tests/test_chariots.cpp
         tests/test_standards.cpp tests/test_relic.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)

@@ -163,7 +163,7 @@ void Sim::set_route(Unit& u, uint32_t place, bool second) {
             if (!laden) u.leg = uint8_t(1 - i);
         }
     for (int i = 0; i < 2; ++i) u.kinds[i] = uint8_t(place_kind(u.owner, u.route[i]));
-    u.blocked = 0, u.tried = 0, u.road_from = 0;
+    u.blocked = 0, u.tried = 0, u.road_from = 0, u.loading = 0;
 }
 
 bool Sim::on_road(const Unit& u) const {
@@ -463,7 +463,10 @@ void Sim::run_route(Unit& u) {
     const bool road = on_road(u);  // a road pays for the walking: it never waits at an end for goods
     const bool done = trade_at(u, stop);
     if (road) pay_road(u, stop);
-    if ((road || done) && u.route[1]) u.leg = uint8_t(1 - u.leg);
+    if ((road || done) && u.route[1]) {
+        u.leg = uint8_t(1 - u.leg);
+        if (u.chariot) u.loading = config_.merchants.chariot_load_s;  // the one time it is easy to catch
+    }
 }
 
 }  // namespace gorgo::game

@@ -233,6 +233,8 @@ const THEBAN_UNITS := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_br
 const ATHENIAN_UNITS := {3: "athenian_strategos_hero", 4: "athenian_farmer_with_scythe", 5: "athenian_archer", 7: "athenian_porter", 9: "athenian_hoplite"}
 
 static func unit_entity(kind: int, owner: int) -> String:
+	if kind == 7 and owner == MERCHANT_PLAYER:
+		return "corinth_chariot"
 	if owner == ATHENS_PLAYER and ATHENIAN_UNITS.has(kind):
 		return ATHENIAN_UNITS[kind]
 	return THEBAN_UNITS.get(kind, "theban_runner")
@@ -296,7 +298,7 @@ static func set_load(node: Node3D, entity: String, loaded: bool, precious := "")
 		heap = Node3D.new()
 		heap.name = "Load"
 		# The Theban's rides in the cart behind (+z); a porter's on their back.
-		heap.position = Vector3(0, 0.95, 1.15) if entity == "theban_trader" else Vector3(0, 1.45, 0.45)
+		heap.position = Vector3(0, 0.95, 1.15) if entity == "theban_trader" else (Vector3(0, 0.9, 1.0) if entity == "corinth_chariot" else Vector3(0, 1.45, 0.45))
 		if entity != "theban_trader":
 			heap.scale = Vector3.ONE * 0.75
 		var sack := SphereMesh.new()
@@ -347,7 +349,7 @@ static func _set_precious(node: Node3D, entity: String, kind: String) -> void:
 	var root := Node3D.new()
 	root.name = "Precious"
 	root.set_meta("kind", kind)
-	root.position = Vector3(0, 1.1, 1.15) if entity == "theban_trader" else Vector3(0, 1.75, 0.45)
+	root.position = Vector3(0, 1.1, 1.15) if entity == "theban_trader" else (Vector3(0, 1.0, 1.05) if entity == "corinth_chariot" else Vector3(0, 1.75, 0.45))
 	var add := func(mesh: Mesh, mat: Material, at: Vector3, turn := Vector3.ZERO) -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = mesh
@@ -675,6 +677,13 @@ static func built(entity: String) -> Node3D:
 	if entity == "theban_cracked_forge":
 		_build_forge(root)
 		return root
+	if entity == "corinth_chariot":  # a horse, a car and a man at the reins (chariot_rig.gd)
+		var chariot: Node3D = load("res://scripts/chariot_rig.gd").new()
+		var driver := instance("theban_sower")
+		if driver:
+			_paint_primary(driver, MERCHANT_COLOR)
+			chariot.board(driver)
+		return chariot
 	if entity == "theban_trader":  # a Sower between the shafts of a hand cart, so it cannot be taken for a Worker
 		var puller := instance("theban_sower")
 		var cart := instance("wooden_cart")
@@ -767,8 +776,8 @@ static func dress_unit(node: Node3D, kind: int, owner: int) -> void:
 	elif kind == 10:  # Ballista (its model is drawn at 0.65)
 		_paint_primary(node, side)
 		_pennant(node, side, Vector3(0.8, 0.6, 1.5), 3.0)
-	elif kind == 7 and owner == MERCHANT_PLAYER:  # a caravan: otherwise it is a Theban Trader's twin
-		_pennant(node, side, Vector3(0.45, 0.4, 1.5), 3.0)
+	elif kind == 7 and owner == MERCHANT_PLAYER:  # a caravan: its pennant shows over heads and roofs
+		_pennant(node, side, Vector3(0.42, 0.7, 1.0), 3.0)
 
 ## Every model names its cloth "<entity>_primary"; the trim and skin keep their own colours.
 static func _paint_primary(node: Node3D, color: Color) -> void:

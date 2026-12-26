@@ -77,6 +77,10 @@ void Sim::tick_merchants(float dt) {
         merchant_.earned += profit * corinth_mult();
         corinth_carry(profit * corinth_mult(), "supply ship came in");
     }
+    // The standing order: a free berth is filled as soon as it can be paid for (or on credit, with nothing at sea).
+    if (merchant_.withheld & kStandingShips)
+        for (const Player& p : players_)
+            if (p.faction == Faction::Merchants) send_ship(p.index);
     // A Theban Trader at the shop buys what the warehouse holds.
     if (merchant_.warehouse > 0 && shop_.exists() && (!((merchant_.withheld >> 5) & 1) || smuggling()) && shop_.closed <= 0) {
         const int price = std::max(1, m.goods_sell_bronze * (smuggling() ? std::min(100, merchant_.price_pct[4]) : merchant_.price_pct[4]) / 100);
@@ -111,6 +115,20 @@ void Sim::tick_merchants(float dt) {
     }
 }
 
+CommandResult Sim::send_ship(uint8_t player_index) {
+    Player& p = players_[player_index];
+    const MerchantConfig& m = config_.merchants;
+    if (int(merchant_.ships.size()) >= m.max_ships) return CommandResult::QueueFull;
+    // Never stuck: with no ship out and too little to fit one out, one sails on credit.
+    const bool credit = p.bronze < m.ship_cost;
+    if (credit && !merchant_.ships.empty()) return CommandResult::CannotAfford;
+    if (!credit) p.bronze -= m.ship_cost;
+    const int load = std::min(merchant_.warehouse, m.ship_hold);
+    merchant_.warehouse -= load;
+    merchant_.ships.push_back({new_id(), m.ship_s, Import::Silver, port_.sold, load, credit});
+    return CommandResult::Ok;
+}
+
 CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Merchants) return CommandResult::NotAllowed;
@@ -131,17 +149,10 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             else merchant_.withheld = uint8_t(merchant_.withheld & ~(1u << bit));
             return CommandResult::Ok;
         }
-        case MerchantAction::Ship: {
-            if (int(merchant_.ships.size()) >= m.max_ships) return CommandResult::QueueFull;
-            // Never stuck: with no ship out and too little to fit one out, one sails on credit.
-            const bool credit = p.bronze < m.ship_cost;
-            if (credit && !merchant_.ships.empty()) return CommandResult::CannotAfford;
-            if (!credit) p.bronze -= m.ship_cost;
-            const int load = std::min(merchant_.warehouse, m.ship_hold);
-            merchant_.warehouse -= load;
-            merchant_.ships.push_back({new_id(), m.ship_s, Import::Silver, port_.sold, load, credit});
+        case MerchantAction::Ship: return send_ship(player_index);
+        case MerchantAction::Standing:
+            merchant_.withheld = uint8_t(merchant_.withheld ^ kStandingShips);
             return CommandResult::Ok;
-        }
         case MerchantAction::Import: {
             const int what = int(std::lround(c.target.x));
             if (!config_.economy.scarce || !std::isfinite(c.target.x) || what < 1 || what > 2) return CommandResult::Invalid;

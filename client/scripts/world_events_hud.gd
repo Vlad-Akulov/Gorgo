@@ -48,24 +48,24 @@ const WHAT_SPARTA := {
 }
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
-	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Pikemen can guard the road."],
+	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten chariots and Traders; the Gods can rouse them further.", "Hold your Traders close; Pikemen can guard the road."],
 	2: ["Be first to the crater: a bar of adamantium, Drachma and Kleos.", "Hold the crater with three units, no hero and no Athenians: a bar and silver.", "Sell to whoever wins it.", "Hold the crater with three units, no hero and no Thebans: a bar and silver."],
 	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Watch who takes them: they will have money to spend.", "The hero will be busy at the shrines: a safe time to move Grain."],
-	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
+	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and chariots cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
 	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "Everyone wades: expect slow roads.", "Your Traders wade: guard them from the Spartan."],
 	8: ["Sell at the port, or ambush the road to it.", "Run your Traders to the port, under guard.", "The port road is crowded: a fine place to strike.", "Run your Traders to the port, under guard."],
-	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "Guard your caravans from the beasts.", "Keep your Traders away from beasts."],
+	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "Guard your chariots from the beasts.", "Keep your Traders away from beasts."],
 	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "The gods strike more often now: stay spread out.", "Spread your people: powers come cheap."],
 	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "Keep your guards out of marked ground.", "Move workers and Traders out of marked ground."],
-	14: ["Pick your side of the river now. A ford is the only way over, and every soldier must use one too.", "Get your army to the side you want it on. Fords are where your Traders can be ambushed.", "Your caravans must go round by the fords: guard them there.", "Get your people to the side you want them on. Guard the fords."],
-	15: ["As a pig you can only run and jump. Keep moving until it wears off.", "Keep your pigs moving away from the monsters. Standing still gets them eaten.", "Run your caravans' pigs from the monsters.", "Keep your pigs moving away from the monsters. Standing still gets them eaten."],
+	14: ["Pick your side of the river now. A ford is the only way over, and every soldier must use one too.", "Get your army to the side you want it on. Fords are where your Traders can be ambushed.", "Your chariots must go round by the fords: guard them there.", "Get your people to the side you want them on. Guard the fords."],
+	15: ["As a pig you can only run and jump. Keep moving until it wears off.", "Keep your pigs moving away from the monsters. Standing still gets them eaten.", "Run your chariots' pigs from the monsters.", "Keep your pigs moving away from the monsters. Standing still gets them eaten."],
 	16: ["Stand still while the eye is open. Looking around is safe.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders.", "When the eye stirs, select your guards and press S.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders."],
-	17: ["They are slow and you are not. A javelin or two puts one down.", "Pull your Workers and Traders back to your fighters before the shades rise.", "Keep your caravans by their guards.", "Pull your villagers and Traders back to your fighters before the shades rise."],
+	17: ["They are slow and you are not. A javelin or two puts one down.", "Pull your Workers and Traders back to your fighters before the shades rise.", "Your chariots outrun the shades: keep them moving.", "Pull your villagers and Traders back to your fighters before the shades rise."],
 	18: ["Your feet wander. Their soldiers are beating each other: a good time to pick off the hurt.", "Spread your people out: only those standing apart are safe.", "Spread your guards out: only those standing apart are safe.", "Spread your people out: only those standing apart are safe."],
-	19: ["Watch where you step. The woods you hid in will be gone.", "Move your people off any burning ground, and off the woods.", "Keep your caravans out of the woods.", "Move your people off any burning ground, and off the woods."],
-	20: ["Stay by a shrine or a building until it passes.", "Bring your people home, or to a shrine, before it strikes.", "Bring your caravans and guards to the counter or a shrine.", "Bring your people home, or to a shrine, before it strikes."],
-	21: ["If you sicken, find a faction that holds you a friend and stand by their building.", "Make a friend (`), then walk your sick (tinted green) to their building. Theirs may come to yours.", "Make a friend (`), then walk your sick (tinted green) to their building, or host theirs at your counter.", "Make a friend (`), then walk your sick (tinted green) to their building. Theirs may come to yours."],
-	22: ["Sell while it pays double. A javelin now costs you Kleos, and frees every hand against you.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big.", "Run your caravans: everything pays double. An attack order breaks the oath.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big."],
+	19: ["Watch where you step. The woods you hid in will be gone.", "Move your people off any burning ground, and off the woods.", "Keep your chariots out of the woods.", "Move your people off any burning ground, and off the woods."],
+	20: ["Stay by a shrine or a building until it passes.", "Bring your people home, or to a shrine, before it strikes.", "Bring chariots and guards to the counter: a chariot left running its route can freeze.", "Bring your people home, or to a shrine, before it strikes."],
+	21: ["If you sicken, find a faction that holds you a friend and stand by their building.", "Make a friend (`), then walk your sick (tinted green) to their building. Theirs may come to yours.", "Make a friend (`) of a city, then send sick chariots (tinted green) to its building; or host theirs at your counter.", "Make a friend (`), then walk your sick (tinted green) to their building. Theirs may come to yours."],
+	22: ["Sell while it pays double. A javelin now costs you Kleos, and frees every hand against you.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big.", "Run your chariots: everything pays double. An attack order breaks the oath.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big."],
 }
 
 var active := 0  # the kind of the event now running, 0 = none
@@ -274,7 +274,7 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("The Palladium protects Athens", gold)
 		"doctrine_result":
 			if mine and a == 6:
-				_say("The Megarian Decree has lapsed: %d caravan%s turned away" % [value, "" if value == 1 else "s"], gold, URGENT)
+				_say("The Megarian Decree has lapsed: %d chariot%s turned away" % [value, "" if value == 1 else "s"], gold, URGENT)
 			elif mine and a == 7:
 				_say("The Public Porters are done: they carried %d Grain" % value, gold, URGENT)
 			if mine and a >= 1 and a < DOCTRINE_NAMES.size():
@@ -326,7 +326,7 @@ func _on_cue(ev: Dictionary) -> void:
 				_sale("grain", "Your Trader brought %d Grain to the Workshop", value)
 		"grain_sold":
 			if mine:
-				_sale("grain_sold", "A Theban caravan bought Grain: +%d silver", value)
+				_sale("grain_sold", "A Theban chariot bought Grain: +%d silver", value)
 		"kleos_goal":  # Thebes scored for growing: buildings and Brutes are news, the rest shows in the score
 			if a >= 100 or a == 3 or a == 10:
 				var what: String = {102: "a Tooth field", 103: "a Tower", 104: "a Sawmill", 105: "a Barracks", 106: "a Pit", 109: "a Tannery", 111: "a Forge", 112: "a Library", 3: "a Brute", 10: "a Ballista"}.get(a, "a building")
@@ -443,7 +443,7 @@ func _on_cue(ev: Dictionary) -> void:
 				_sale("arms_sold", "Thebes bought Arms: +%d silver", value)
 		"port_sale":
 			if mine:
-				_sale("port", "Your %s sold at the port: +%%d silver" % ("caravan" if f == Net.FACTION_MERCHANTS else "Trader"), value)
+				_sale("port", "Your %s sold at the port: +%%d silver" % ("chariot" if f == Net.FACTION_MERCHANTS else "Trader"), value)
 		"goods_sold":  # the value says which: paid to the Spartan (`b`), 0 = he took it from a post, below 0 = a Trader (`b`'s) bought from the warehouse
 			if value > 0:
 				if mine:
@@ -455,7 +455,7 @@ func _on_cue(ev: Dictionary) -> void:
 					_took_ms = Time.get_ticks_msec()
 					_say("You took goods from the trade post: sell them at the Exchange or to a Theban Trader", gold)
 			elif mine:
-				_sale("bought", "Your %s bought goods at the Exchange for %%d silver" % ("caravan" if f == Net.FACTION_MERCHANTS else "Trader"), -value)
+				_sale("bought", "Your %s bought goods at the Exchange for %%d silver" % ("chariot" if f == Net.FACTION_MERCHANTS else "Trader"), -value)
 			elif f == Net.FACTION_MERCHANTS:
 				_sale("warehouse", "A Theban Trader bought from your warehouse: +%d Silver", -value)
 		"pelts_sold":  # `b` is the buying city's faction
@@ -480,7 +480,7 @@ func _on_cue(ev: Dictionary) -> void:
 
 ## A dead Trader's news: who did it and what went with it.
 static func raid_line(seat: int, by: int, cargo: int) -> String:
-	var who := "Your caravan" if seat == Net.FACTION_MERCHANTS else "Your Trader"
+	var who := "Your chariot" if seat == Net.FACTION_MERCHANTS else "Your Trader"
 	var how: String = {Net.FACTION_SPARTA: "was cut down by the Spartan", Net.FACTION_THEBES: "was cut down by Thebes", Net.FACTION_ATHENS: "was cut down by Athens", Net.FACTION_MERCHANTS: "was cut down by Corinth"}.get(by, "was killed in the wild")
 	return "%s %s: %s" % [who, how, "%d cargo lost" % cargo if cargo > 0 else "it carried nothing"]
 
@@ -508,7 +508,7 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 				_say("Athens refined your ore: +1 adamantium", gold)
 		4:
 			if mine and value < 0:
-				_say("Your caravan died carrying your bar: it is lost", red)
+				_say("Your chariot died carrying your bar: it is lost", red)
 			elif mine:
 				_say("Your Trader died carrying raw adamantium: it is lost", red)
 			elif athens:
@@ -518,7 +518,7 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 				_say("A ship is bringing raw adamantium to the dock: about 30 s", gold)
 		6:
 			if mine:
-				_say("Raw adamantium is at the dock: send a caravan to Athens' Craftsman", gold)
+				_say("Raw adamantium is at the dock: send a chariot to Athens' Craftsman", gold)
 		7:
 			if mine:
 				_say("Sold a bar of adamantium to %s" % ("Thebes" if value == Net.FACTION_THEBES else "Athens"), gold)
@@ -532,10 +532,10 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 				_say("Thebes ask for the sacred fire: order it with L at your shop", gold)
 		9:
 			if mine:
-				_say("The sacred fire is at the dock: right click Thebes' forge with a caravan (they must have built one)", gold)
+				_say("The sacred fire is at the dock: right click Thebes' forge with a chariot (they must have built one)", gold)
 		10:
 			if mine:
-				_say("Your caravan took the sacred fire: get it to Thebes' forge", gold)
+				_say("Your chariot took the sacred fire: get it to Thebes' forge", gold)
 			elif f == Net.FACTION_THEBES:
 				_say("Corinth is bringing you the sacred fire: store raw ore in your forge", gold)
 		11:
@@ -545,14 +545,14 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 				_say("The sacred fire went out: ore not yet smelted stays in your forge", red)
 		12:
 			if mine:
-				_say("Your caravan died, and the sacred fire with it", red)
+				_say("Your chariot died, and the sacred fire with it", red)
 			elif f == Net.FACTION_THEBES:
 				_say("The sacred fire was lost on the way", red)
 		13:
 			if mine and value == Net.FACTION_THEBES:
 				_say("Smelted over the sacred fire: +1 adamantium", gold)
 			elif mine:
-				_say("Thebes smelted over your fire: your caravan brings the bars home when it goes out", gold)
+				_say("Thebes smelted over your fire: your chariot brings the bars home when it goes out", gold)
 		14:
 			if mine:
 				_say("Your bar is home: +1 adamantium", gold)
@@ -560,12 +560,12 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 			if f == Net.FACTION_THEBES:
 				_say("The sacred fire burns in your forge: put Workers on it", gold)
 			else:
-				_say("The fire is in Thebes' forge: your caravan waits for the bars", gold)
+				_say("The fire is in Thebes' forge: your chariot waits for the bars", gold)
 		15:
 			if mine:
-				_say("You took a bar of adamantium from a Corinthian caravan", gold)
+				_say("You took a bar of adamantium from a Corinthian chariot", gold)
 			elif f == value:
-				_say("Your bar was taken along with its caravan", red)
+				_say("Your bar was taken along with its chariot", red)
 
 func _say(text: String, col: Color, rank := 1) -> void:
 	if col == UiKit.MUTED and rank < URGENT:

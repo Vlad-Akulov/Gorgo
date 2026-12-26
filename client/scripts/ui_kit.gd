@@ -43,7 +43,7 @@ const HINTS := {
 	8: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  B agora  ·  L library  ·  1-5 raise  ·  Arrows pan  ·  Wheel zoom  ·  ` relations  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
 	6: "1 hero  ·  2 Thebes  ·  3 Exchange  ·  4 dock  ·  5 Athens  ·  F follow  ·  M whole map  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
-	5: "1-5 prices  ·  S ship  ·  Z/X supply  ·  C caravan  ·  G/H hire  ·  V festival  ·  O raw ore  ·  L fire  ·  N/M sell bar  ·  B boycott  ·  ` relations  ·  Esc help",
+	5: "1-5 prices  ·  S ship  ·  Z/X supply  ·  C chariot  ·  G/H hire  ·  V festival  ·  O raw ore  ·  L fire  ·  N/M sell bar  ·  B boycott  ·  ` relations  ·  Esc help",
 }
 
 

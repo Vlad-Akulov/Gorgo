@@ -33,7 +33,7 @@ const THREATS := ["All quiet. No rival needs answering.", "The hero is cutting y
 # Athens' stratagems (athens.h: 6, 7, 8), at their Library; one at a time, as the doctrines are.
 const STRATAGEMS := [
 	{"id": 1, "name": "Megarian Decree", "key": "Z", "symbol": "no", "silver": 8,
-		"what": "60 s: Corinth's caravans and ships cannot use the port, and your sales there pay them no fee."},
+		"what": "60 s: Corinth's chariots and ships cannot use the port, and your sales there pay them no fee."},
 	{"id": 2, "name": "Public Porters", "key": "X", "symbol": "grain", "silver": 5,
 		"what": "60 s: Grain carries itself from your Farms to your Workshops (or to market), so your Traders are free."},
 	{"id": 3, "name": "Arms Convoy", "key": "C", "symbol": "march", "silver": 0,
@@ -430,7 +430,7 @@ func loan_state() -> Array:
 func loan_card() -> Dictionary:
 	var l := loan_state()
 	var held := int(view.me().get("bronze", 0))
-	var rule := "Half of every sale goes to it, and the rest is taken when time is up. Miss that, or attack a Corinthian caravan, and the debt grows by half and Corinth takes all your Silver until it is paid."
+	var rule := "Half of every sale goes to it, and the rest is taken when time is up. Miss that, or attack a Corinthian chariot, and the debt grows by half and Corinth takes all your Silver until it is paid."
 	if l[0] == 1:
 		return {"title": "Borrow 10 Silver from Corinth", "body": "Pay back %d within 4 minutes. %s Ignore this to refuse (%d s)." % [l[1], rule, l[2]]}
 	var why := "" if held >= l[1] else "Needs %d Silver to pay it off now, you have %d." % [l[1], held]
@@ -867,10 +867,10 @@ func _update_fire_tile() -> void:
 		state = "It burns in the forge for %s more; %d%% of this ore is smelted." % [badge, int(me.get("fire_smelt", 0))]
 	elif road:
 		symbol = "goods"
-		state = "A caravan is carrying it to the forge."
+		state = "A chariot is carrying it to the forge."
 	elif dock:
 		symbol = "port"
-		state = "It waits at the dock. Right click the forge with a caravan." if corinth else "Corinth bought it; it waits at the dock."
+		state = "It waits at the dock. Right click the forge with a chariot." if corinth else "Corinth bought it; it waits at the dock."
 	elif due > 0:
 		symbol = "port"
 		badge = "%d s" % due

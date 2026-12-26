@@ -571,11 +571,12 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
 // c.building = the Trader's unit id.
 CommandResult Sim::escort_command(uint8_t player_index, const Command& c) {
     const Faction f = players_[player_index].faction;
-    if (f != Faction::Thebes && f != Faction::Athens) return CommandResult::NotAllowed;
+    if (f != Faction::Thebes && f != Faction::Athens && f != Faction::Merchants) return CommandResult::NotAllowed;
     const Unit* cart = find_unit(c.building);
     if (!cart || cart->kind != UnitKind::Trader || cart->hp <= 0 || cart->owner >= players_.size()) return CommandResult::Invalid;
     const Faction theirs = players_[cart->owner].faction;
-    if (theirs != Faction::Thebes && theirs != Faction::Athens) return CommandResult::Invalid;
+    // (Corinth's hired blades ride with their own chariots only.)
+    if (f == Faction::Merchants ? cart->owner != player_index : theirs != Faction::Thebes && theirs != Faction::Athens) return CommandResult::Invalid;
     int applied = 0;
     for (uint32_t id : c.units) {
         Unit* u = find_unit(id);
@@ -710,6 +711,7 @@ uint32_t Sim::spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos) {
     u.owner = owner;
     u.pos = map_->nearest_walkable(pos);
     u.hp = stats_of(kind).hp;
+    u.chariot = kind == UnitKind::Trader && owner < players_.size() && players_[owner].faction == Faction::Merchants;
     units_[u.id] = u;
     return u.id;
 }
@@ -1053,6 +1055,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (is_spearman(u.kind)) amount = std::max(1, amount * (100 - config_.tannery.armour_pct_per_level * armour_level(u.owner)) / 100);  // leather from the Tannery
     u.hp -= amount;
     u.hurt = 0.15f;
+    if (u.chariot && amount > 0 && attacker_player < players_.size()) u.limp = config_.merchants.chariot_limp_s;  // a wounded horse (not plague or cold)
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
     if (u.hp <= 0) {
         if (hades_open()) add_shade(u);
