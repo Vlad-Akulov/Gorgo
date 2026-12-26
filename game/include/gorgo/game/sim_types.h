@@ -150,7 +150,7 @@ struct Event {
         Hit,              // something was hit: a = victim id, value = damage
         Kill,             // a = victim id, b = killer player (255 if none), value = victim kind
         StandardPlanted,  // a = building id, pos
-        StandardLost,     // a = building id, pos
+        StandardLost,     // a = building id, pos, b = whose it was, value = the Faction that took it
         HeroDied,         // a = hero id, b = player
         HeroRespawned,    // a = hero id, b = player
         UnitSown,         // a = unit id, pos

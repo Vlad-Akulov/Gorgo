@@ -232,7 +232,11 @@ func _on_event(ev: Variant) -> void:
 			elif value == 10:  # UnitKind::Ballista: timber and bone coming apart
 				play("crumble", at, -7.0, 1.4)
 		"standard_planted": play("plant", at)
-		"standard_lost": play("gong", at)
+		"standard_lost":  # its owner hears it as a loss, wherever they are looking
+			if int(ev.get("b", -1)) == Net.me_player:
+				play("loss", null)
+			else:
+				play("gong", at)
 		"hero_died": play("hero_down", at, 2.0)
 		"hero_respawned": play("respawn", at)
 		"unit_sown": play("horn", at, -6.0)
@@ -269,7 +273,9 @@ func _on_event(ev: Variant) -> void:
 					8: play("bellow", at, 4.0, 0.85)
 					20: play("torrent", at, 1.0)
 					_: play("godpower", at)
-		"bought": play("coins", null)
+		"bought":  # your own purse only
+			if int(ev.get("b", -1)) == Net.me_player:
+				play("coins", null)
 		"doctrine":  # heard by Thebes and by whoever it is aimed at; to anyone else it is only a line of news
 			var id := int(ev.get("a", 0))
 			var at_me: int = {1: Net.FACTION_SPARTA, 2: Net.FACTION_SPARTA, 3: Net.FACTION_SPARTA, 4: Net.FACTION_GODS, 5: Net.FACTION_MERCHANTS, 6: Net.FACTION_MERCHANTS, 8: Net.FACTION_THEBES}.get(id, -1)
@@ -291,6 +297,15 @@ func _on_event(ev: Variant) -> void:
 				play("alarm", null)
 		"port_sale", "goods_sold": play("coins", at)
 		"shop_looted": play("alarm", at)
+		"cart_seized":
+			if int(Net.me_faction) == Net.FACTION_ATHENS:
+				play("loss", null, -3.0)
+		"loan":  # (a = 1 offered to you, 4 defaulted)
+			var a := int(ev.get("a", 0))
+			if int(ev.get("b", -1)) == Net.me_player and a == 1:
+				play("bell", null, -10.0)
+			elif int(ev.get("b", -1)) == Net.me_player and a == 4:
+				play("loss", null, -3.0)
 		"proj_launch":  # each weapon by its own sound
 			match int(ev.get("b", 0)) / 8:
 				6: play("sling", at, -1.0)      # a slinger's stone coming

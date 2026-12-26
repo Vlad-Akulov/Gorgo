@@ -2073,7 +2073,7 @@ func _save_shot(path: String) -> void:
 
 ## What the Spartan is told while the Thebes hold a doctrine (0 = none).
 static func doctrine_warning(id: int) -> String:
-	const WHAT := ["", "Thebes hold a Phalanx: your blows do 35% less to them.", "Thebes muster Sappers: your Standards fall twice as fast.",
+	const WHAT := ["", "Thebes hold a Phalanx: your blows do 35% less to them.", "Thebes muster Sappers: your Standards fall more than twice as fast.",
 		"Thebes loose the Hounds: they move 30% faster.", "Thebes offer the First Fruits: the Gods' curse is off them.", "Thebes use Smugglers: Corinth cannot squeeze them."]
 	if id < 1 or id >= WHAT.size():
 		return ""

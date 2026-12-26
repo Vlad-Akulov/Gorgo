@@ -37,6 +37,7 @@ const MAX_HP := {"farm": 500, "field": 500, "sawmill": 500, "standard": 500, "to
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
+const StatusIcons := preload("res://scripts/status_icons.gd")
 const ContextMenuScript := preload("res://scripts/rts/context_menu.gd")
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
@@ -1555,6 +1556,10 @@ func _flash(e: Dictionary) -> void:
 
 func _remove(id: int) -> void:
 	var e = ents[id]
+	# one of ours that was just being struck is gone: ours is never only lost to the fog, so this is news
+	if e.group in ["field", "sawmill", "tower", "standard"] and e.own and hud != null and Time.get_ticks_msec() - int(e.get("hit_ms", -100000)) < 700:
+		hud.alarm("Your %s was destroyed" % building_name(int(e.kind)))
+		Sfx.play("loss", null, -3.0)
 	if e.group == "unit" and e.own:
 		_burst(e.node.position, Color(0.8, 0.5, 1.0), 1.4)
 	elif e.group == "standard":
@@ -1625,7 +1630,12 @@ func _on_event(ev) -> void:
 		var fire := int(ev.get("value", 0))  # 0 a mine; the watch-fires send the same: 1 lit, 2 put out
 		var theban := int(Net.me_faction) == Net.FACTION_THEBES
 		if fire == 0:
-			hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
+			if not theban:
+				hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
+			elif owner == 2:
+				hud.toast("You claimed a silver mine")
+			else:
+				hud.alarm("The Spartan stripped your silver mine")
 		elif fire == 1:
 			hud.toast("You lit a watch-fire" if theban else "Thebes lit a watch-fire")
 		elif theban:
@@ -1639,7 +1649,10 @@ func _on_event(ev) -> void:
 		var power := int(ev.get("a", 0))
 		if int(ev.get("value", 0)) == 2:
 			return  # it strikes (god_fx.gd shows it); the cast was already announced
-		hud.toast(GOD_ACTS.get(power, "The gods act"))
+		var act: String = GOD_ACTS.get(power, "The gods act")
+		if power in [1, 2, 3, 6] and StatusIcons.spared(match_state(), int(Net.me_faction)):  # a curse on everyone passes a side far behind by
+			act += ". Your side is spared: you are far behind"
+		hud.toast(act)
 	elif t.contains("fire"):
 		_javelin(p, ev)
 	elif t.contains("hit"):
