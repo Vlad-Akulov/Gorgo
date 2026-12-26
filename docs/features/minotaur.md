@@ -2,7 +2,8 @@
 
 - Every time a hero walks into a new Labyrinth the Minotaur is there, whole, even if it was just slain. It keeps the
   extra health each death has given it.
-- It is a tenth faster than before (patrol 4.8 m/s, hunting 6.2, charging 13.2).
+- He presses hard: patrol 5.6 m/s, hunting 8, charging 14.4 (the Spartan runs 12). He sees and hears farther, gives up
+  slower, recovers sooner, smashes walls more often, and after 10 s of quiet he smells out where you are and comes.
 - The first time the hero lays eyes on it, it heaves up out of the floor with a bellow. Slain, it topples, lies a
   moment and sinks away.
 - A charge runs straight to the next wall and cannot be steered: step out of its line.

@@ -162,7 +162,7 @@ TEST(maze_minotaur_catch_and_chamber_reward) {
     CHECK(sim.teleport_hero(r.hero(), maze_to_world_pos(maze_cell_centre(20, 21))));
     CHECK(sim.teleport_hero(r.hero(), chamber));
     r.run(60);
-    CHECK(sim.kleos(Faction::Sparta) == after);
+    CHECK(sim.kleos(Faction::Sparta) == after - std::min(after, 40));  // dying below costs him his name too
     // The Minotaur lives in the chamber at the start; a hero there is within its reach soon enough to be killed.
     const Hero& h = sim.heroes().begin()->second;
     for (int i = 0; i < 20 * 60 && h.alive; ++i) {
@@ -627,7 +627,7 @@ TEST(maze_treasure_is_carried_until_it_is_got_out) {
     sim.hurt_hero(r.hero(), 100000, 255);
     r.run(6);
     CHECK(r.server->maze_haul(r.hero()).rooms == 0);
-    CHECK(silver() == held);
+    CHECK(silver() <= held);  // and most of what he had already banked
 }
 
 TEST(maze_the_panel_is_told_all_the_kleos_carried) {

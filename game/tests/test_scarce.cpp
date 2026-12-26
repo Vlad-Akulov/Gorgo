@@ -147,16 +147,20 @@ TEST(adamantium_is_sold_to_one_city_and_only_it_can_raise_heavy_troops) {
     CHECK(sim.player(at)->adamant == 0);
 }
 
-TEST(a_fallen_spartan_spills_half_of_what_he_carries) {
+TEST(a_fallen_spartan_loses_most_of_what_he_carries_and_some_kleos) {
     Sim sim(arena(), scarce());
     const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
     sim.begin_match();
     sim.give_pelts_for_tests(sp, 5);
     sim.give_adamant_for_tests(sp, 1);
     for (int i = 0; i < 60 * 10; ++i) sim.tick();  // (past the spawn shield)
+    sim.give_kleos_for_tests(Faction::Sparta, 30);
+    const double drachma = sim.player(sp)->drachma;
     CHECK(sim.hurt_hero(sim.player(sp)->hero, 10000));
     CHECK(sim.player(sp)->pelts == 2);
     CHECK(sim.player(sp)->adamant == 0);
+    CHECK(sim.player(sp)->drachma <= drachma * 0.41);
+    CHECK(sim.kleos(Faction::Sparta) == 10);
 }
 
 TEST(a_bot_delves_only_while_standing_at_a_mouth) {
