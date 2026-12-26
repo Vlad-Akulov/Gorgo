@@ -862,6 +862,16 @@ func minimap_events() -> Array:
 			out.append([Vector2(float(o[2]), float(o[3])), int(o[5])])
 	return out
 
+## The Palladium, as [place, whose, state]: standing or lying, or on the back of a soldier we can see (the row
+## everyone gets has no place while it is carried).
+func minimap_relic() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		var at := Vector2(float(o[2]), float(o[3]))
+		if int(o[1]) == Relic.KIND and at != Vector2.ZERO:
+			out.append([at, int(o[6]), int(o[5])])
+	return out
+
 ## Ground the wildfire has alight.
 func minimap_blaze() -> Array:
 	var out: Array = []

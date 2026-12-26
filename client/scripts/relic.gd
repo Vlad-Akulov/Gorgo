@@ -13,6 +13,17 @@ const THEBES := 2
 const CORINTH := 5
 const ATHENS := 8
 const SIDES := {SPARTA: "Sparta", THEBES: "Thebes", CORINTH: "Corinth", ATHENS: "Athens"}
+
+
+## Its hover text on the minimap, for one of side `me`.
+static func line(state: int, side: int, me: int) -> String:
+	var who: String = "you" if side == me else str(SIDES.get(side, "somebody"))
+	match state:
+		HOME:
+			return "The Palladium: held by %s" % who
+		HERO, BEARER:
+			return "The Palladium: carried by %s" % who
+	return "The Palladium: lying free"
 ## What it does for whoever has it (the numbers are objectives.h's).
 const BOONS := {
 	SPARTA: "no tower shoots at its bearer, who heals as he goes",

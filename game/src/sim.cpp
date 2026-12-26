@@ -647,6 +647,7 @@ void Sim::tick() {
     const bool swine = pigs();  // nobody works, keeps watch or takes a mine as a pig
     tick_standards(dt);
     tick_relic(dt);
+    log_relic();
     if (!swine) tick_buildings(dt), tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);

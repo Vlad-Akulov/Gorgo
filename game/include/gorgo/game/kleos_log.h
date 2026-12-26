@@ -28,6 +28,7 @@ struct KleosRow {
     const char* what = "";
     Faction other = Faction::None;
     const char* item = nullptr;
+    bool relic = false;  // not Kleos: the Palladium changing hands (`side` is who has it now, None: nobody)
 };
 
 const char* unit_label(UnitKind k);

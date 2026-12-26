@@ -197,6 +197,17 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
         return plan;
     }
+    // The side that leads has the Palladium at home: take it from them before anything that can wait, unless a crowd
+    // stands by it. (Lower down his list it was never reached while there was anything to hunt, sell or buy.)
+    if (const Relic& r = sim.relic(); r.id && r.shrine >= 0 && !r.carrier && !r.bearer && h.hp * 100 >= sim.hero_max_hp(player) * 60) {
+        const uint8_t keeper = uint8_t(r.shrine);
+        const int theirs = sim.kleos(sim.player(keeper)->faction);
+        bool leads = keeper != player;
+        for (const Faction f : {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants}) leads = leads && theirs >= sim.kleos(f);
+        if (leads && !sim.friendly(keeper, player) && !sim.truce_holds(player, keeper) && !covered(sim, r.pos, player) &&
+            defenders(sim, r.pos, kRaidWatchM, keeper) <= kRaidMayStand)
+            return at(Errand::Relic, r.pos, 1.5f), plan;
+    }
     // A Corinth running away with the match: hunt its caravans, where no crowd stands by one. (Fighting does the rest.)
     const int corinth = sim.kleos(Faction::Merchants);
     if (corinth >= sim.kleos(Faction::Sparta) + 30 && corinth >= sim.kleos(Faction::Thebes) && corinth >= sim.kleos(Faction::Athens) && h.hp * 100 >= sim.hero_max_hp(player) * 60) {

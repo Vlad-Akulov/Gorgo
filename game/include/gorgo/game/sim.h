@@ -512,6 +512,8 @@ private:
     void plant_standard(Hero& h);
     void tick_standards(float dt);
     void tick_relic(float dt);
+    void log_relic();               // a row in the debug log each time the Palladium changes hands
+    int relic_logged_ = -1;         // its state and side as last logged
     void standard_pays(Building& b);
     bool foe_holds(uint8_t owner, Vec2 at, float radius, uint8_t& who) const;
     void use_portal(Hero& h);
