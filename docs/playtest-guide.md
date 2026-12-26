@@ -34,7 +34,8 @@ note whatever feels wrong.
 - **Gods:** every power, event and pact now carries a god's name, the weak risen dead are shades, the gods' Plague power
   is gone, and Selene's moonstone gives whoever claims it a bar of adamantium.
 - **The Palladium** (the relic): each side gets its own boon from holding it, and it can be taken from them
-  ([boons](features/relic.md)).
+  ([boons](features/relic.md)). The minimap shows where it stands or lies and whose it is; a carried one only if you can
+  see who carries it.
 - **World events** now change the whole match: Poseidon's rivers, Circe's pigs, the Gorgon's gaze, the restless dead,
   Dionysus' revel, Prometheus' fire and Boreas' winter ([disasters](features/disasters.md)). They take turns with the nations' pacts.
 - **Great works:** each nation's first pact turns offer a heavy price for a power that lasts the match, three per
@@ -61,7 +62,7 @@ note whatever feels wrong.
 - **Hired blades** cost a city 12 silver (cutthroat 7), and 4 more to take one of Corinth's.
 - **Thebes sell spare wood:** send a Trader onto your Sawmill and it carries wood to an Athenian Workshop.
 - **Athens** now see the next step at the bottom of the screen until the trade loop is running.
-- **Corinth:** ships take the warehouse's goods with them (10 silver more each), and you are told who killed your caravan.
+- **Corinth:** ships take the warehouse's goods with them (10 silver more each), and you are told who killed your chariot.
 - **The Spartan** starts facing into the map, and **T** away from a buyer says how far the Exchange is.
 - **New sounds** for the disasters, great works, ore and fire, tower shots, the Hydra's fire and the Minotaur's wall.
 - **Icon menus** replaced the words; hover for the name, price and key. As the Spartan hold **Alt**.
@@ -83,7 +84,7 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Revel / restless dead | 45 s / 60 s, at most half your units lost | Fun, or a tax? |
 | Poseidon's rivers | 16 m wide, a ford every 13 tiles, for good | Does it spoil your side of the map? |
 | Great works | 50 wood; 3 Brutes; 4 Pikemen; 3 hired blades; half the Spartan's health | Would you pay it? |
-| Second great works | 6 Arms (walls); 100 silver (blades come back); 6 pelts (thrown things do a third) | Too strong? |
+| Second great works | 6 Arms (walls); 100 silver (each hired blade comes back once, never a Cyclops); 6 pelts (thrown things do a third) | Too strong? |
 | Wildfire / winter | 6 health a second in the flames; cold takes 2 a second (Spartan 1) | Fair warning? |
 | Third great works | 6 kills; 14 people raised; 24 or 30 cargo delivered | Does any of them end the match? |
 | Towers | an early bolt takes 60 of 100 health, later 40; up to one every 0.35 s | Can you learn the dodge? |
@@ -190,8 +191,8 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 - **Corinth.** A ship now pays more when the port was busy while it was out, and one sails on credit if you are broke
   ([charters](features/charters.md)): did you watch the port, and were you ever stuck?
   A ship also takes the warehouse's goods: did you ever hold one back to fill it, or raise the price of goods (4) to
-  choose between Thebes and your ships?
-  Keys 1-5 raise a price (Shift lowers), S ship (stop, with units selected), C caravan, G guard, B boycott, V festival. Key 5 is the
+  choose between Thebes and your ships? No ship now profits more than 90 Silver.
+  Keys 1-5 raise a price (Shift lowers), S ship (stop, with units selected), C chariot, G guard, B boycott, V festival. Key 5 is the
   cut you take when either city sells at the port ([features/harbour-fee.md](features/harbour-fee.md)); a
   [festival](features/festival.md) costs more each time. Does Silver still pile up, and did either city notice your fee?
   When Silver piles up, **Z** ships Arms to Thebes and **X** timber to Athens ([imports](features/imports.md)): 8 Kleos, no

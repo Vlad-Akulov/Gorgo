@@ -168,5 +168,25 @@ func _init() -> void:
 	if hi - lo < 0.01:
 		print("FAIL march no bob"); fails += 1
 	m.free()
+	# the peaceful motions move the body and never squash it (a squashed one cannot be drawn in a batch)
+	for chore in ["idle", "pray", "haggle", "haul"]:
+		var c := _make("biped", 2.0); c.chore = chore; c._odd = 0.0
+		if chore == "haul": c.set_state(UnitAnim.State.WALK, 2.0)
+		var seen := {}
+		for i in 600:
+			c.tick(1.0 / 30.0)
+			var s := c.pivot.transform.basis.get_scale()
+			if absf(s.x - s.y) > 0.04 * s.x or absf(s.z - s.x) > 0.04 * s.x:
+				print("FAIL chore squashes ", chore); fails += 1; break
+			seen[snappedf(c.pivot.rotation.x + c.pivot.rotation.y + c.pivot.rotation.z, 0.2)] = true
+		if seen.size() < 2:
+			print("FAIL chore does not move ", chore); fails += 1
+		c.free()
+	UnitMotion.places({"shrines": [[1, 10.0, 0.0]], "shop": {"x": 100.0, "y": 0.0}})
+	for t in [[{}, Vector3(12, 0, 0), 0.0, "pray"], [{}, Vector3(104, 0, 0), 0.0, "haggle"], [{}, Vector3(40, 0, 0), 0.0, "idle"],
+			[{"trader": true, "busy": true}, Vector3(40, 0, 0), 0.0, "haggle"], [{"loaded": true}, Vector3(10, 0, 0), 3.0, "haul"],
+			[{"stone": true}, Vector3(10, 0, 0), 0.0, "still"]]:
+		if UnitMotion.chore(t[0], t[1], t[2]) != t[3]:
+			print("FAIL chore for ", t); fails += 1
 	print("unit_anim tests: ", "ok (%d profiles)" % profs.size() if fails == 0 else "%d failed" % fails)
 	quit(1 if fails else 0)

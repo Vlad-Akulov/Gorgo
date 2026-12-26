@@ -108,7 +108,7 @@ void Sim::tick_standards(float dt) {
         if (p.banner_held >= kStandardHoldS) {
             p.banner = Banner::None;
             add_kleos(players_[who].faction, kKleosStandardKill, {"fallen Standard taken", faction_of(p.index)});
-            emit({Event::Type::StandardLost, p.banner_id, p.index, p.banner_at, {}, 0});
+            emit({Event::Type::StandardLost, p.banner_id, p.index, p.banner_at, {}, int(players_[who].faction)});
         } else if (p.banner_left <= 0) {
             p.banner = Banner::None;
         }
@@ -142,7 +142,7 @@ void Sim::tick_standards(float dt) {
         provoke(b.owner, who);
         add_kleos(players_[who].faction, kKleosStandardKill, {"planted Standard taken", faction_of(b.owner)});
         pact_progress(who, PactTask::Standards);
-        emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
+        emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, int(players_[who].faction)});
     }
 }
 

@@ -37,6 +37,7 @@ const MAX_HP := {"farm": 500, "field": 500, "sawmill": 500, "standard": 500, "to
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
+const StatusIcons := preload("res://scripts/status_icons.gd")
 const ContextMenuScript := preload("res://scripts/rts/context_menu.gd")
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
@@ -51,6 +52,7 @@ const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13
 const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge", 12: "library"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const Heading := preload("res://scripts/heading.gd")
+const Crowd := preload("res://scripts/crowd.gd")
 const HydraHeads := preload("res://scripts/hydra_heads.gd")
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
 const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3), 10: Color(0.55, 0.62, 0.72), 11: Color(0.8, 0.4, 0.2)}
@@ -148,6 +150,7 @@ func setup(p_map_name: String = "") -> void:
 	sun.directional_shadow_max_distance = 150.0
 	add_child(sun)
 
+	add_child(_crowd)
 	cam = Camera3D.new()
 	cam.fov = 45
 	cam.far = 1800
@@ -624,6 +627,13 @@ func _on_world(w) -> void:
 	var swine := Circe.active(w)
 	for row in w.get("units", []):
 		var id := int(row[0])
+		var known: Dictionary = ents.get(id, {})
+		# (Not while it is struck, turning to stone or back from a pig: those are done over and over.)
+		if not swine and known.has("row") and not known.get("swine", false) and UnitMotion.only_moved(known.row, row) and (int(row[6]) & 1) == 0 and (int(row[7]) & Gorgon.ORDER_STONE) == 0:
+			known.target = Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2]))
+			known.heading = float(row[4])
+			seen[id] = true
+			continue
 		var kind := int(row[5])
 		var owner := int(row[8])
 		var own := my_player < 0 or owner == my_player
@@ -638,6 +648,8 @@ func _on_world(w) -> void:
 		var giant := (int(row[7]) & 0x08) != 0  # schema.h kOrderGiant: a Cyclops
 		var e := _ensure(id, "unit", kind, "monster_cyclops" if giant else Models.unit_entity(kind, owner), city, own)
 		e["owner"] = owner
+		e["row"] = row
+		e["swine"] = swine
 		if fresh:
 			Models.dress_unit(e.model, kind, owner)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), Models.UNIT_HP[kind - 1] * (5 if giant else 1), int(row[6]))
@@ -652,6 +664,9 @@ func _on_world(w) -> void:
 		else:
 			e["order"] = 0 if order == 4 else order
 		e["busy"] = order == 4
+		e["stone"] = (int(row[7]) & Gorgon.ORDER_STONE) != 0
+		e["trader"] = kind == 7
+		e["loaded"] = (int(row[6]) & Models.FLAG_LOADED) != 0
 		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, city)
 		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.ORDER_STONE) != 0)
 		Gorgon.sicken(e.model, row.size() > 9 and int(row[9]) != 0)
@@ -708,6 +723,7 @@ func _on_world(w) -> void:
 		var e := _ensure(id, "hero", 0, "spartan_hero", ENEMY_COLOR, false)
 		_set_state(e, Vector3(float(row[1]), float(row[3]), float(row[2])), float(row[4]), int(row[6]), MAX_HP.hero, int(row[7]))
 		e.dead = (int(row[7]) & 8) != 0
+		e["stone"] = (int(row[7]) & Gorgon.HERO_STONE) != 0
 		e["owner"] = int(row[9]) if row.size() > 9 else 0
 		if e.dead and e.node.visible and _in_sight(e.node.position):
 			JankyRoll.topple(self, e.anim, null)
@@ -729,6 +745,7 @@ func _on_world(w) -> void:
 		Models.set_ore_mark(e.node, e["ore"])
 		seen[id] = true
 	_update_trade_marks(w)
+	UnitMotion.places(w)
 	for id in ents.keys():
 		if not seen.has(id):
 			_remove(id)
@@ -1334,6 +1351,50 @@ func _frame_the_work(home: Vector3) -> void:
 	zoom = clampf(maxf(box.size.y * 1.7, box.size.x * 1.1), 36.0, 60.0)
 	focus_on(box.get_center() + Vector2(0, zoom * 0.16))
 
+var _crowd := Crowd.new()  # draws the units many at a time
+
+# The disc and rim under a unit are shared by all of a size and colour (and drawn together, crowd.gd).
+var _shared := {}
+
+func _disc_mesh(r: float) -> CylinderMesh:
+	if not _shared.has(["disc", r]):
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = r
+		cyl.bottom_radius = r
+		cyl.height = 0.05
+		cyl.radial_segments = 32
+		cyl.rings = 1
+		_shared[["disc", r]] = cyl
+	return _shared[["disc", r]]
+
+func _rim_mesh(r: float) -> TorusMesh:
+	if not _shared.has(["rim", r]):
+		var band := TorusMesh.new()
+		band.outer_radius = r
+		band.inner_radius = r - 0.2
+		band.rings = 32
+		band.ring_segments = 6
+		_shared[["rim", r]] = band
+	return _shared[["rim", r]]
+
+func _ring_mesh(r: float) -> TorusMesh:
+	if not _shared.has(["ring", r]):
+		var torus := TorusMesh.new()
+		torus.inner_radius = r - 0.1
+		torus.outer_radius = r
+		torus.rings = 32
+		torus.ring_segments = 6
+		_shared[["ring", r]] = torus
+	return _shared[["ring", r]]
+
+func _flat(color: Color, unshaded: bool) -> StandardMaterial3D:
+	if not _shared.has([color, unshaded]):
+		var m := _mat(color, 0.0)
+		if unshaded:
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_shared[[color, unshaded]] = m
+	return _shared[[color, unshaded]]
+
 func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:
 	if ents.has(id):
 		return ents[id]
@@ -1350,42 +1411,38 @@ func _ensure(id: int, group: String, kind: int, entity: String, color: Color, ow
 	add_child(node)
 	if group == "unit" or group == "field" or group == "standard" or group == "hero":
 		var disc := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
 		var dr := (float(KIND_RADIUS.get(kind, 0.5)) + 0.25) if group == "unit" else (3.1 if group == "field" else 1.3)
-		cyl.top_radius = dr
-		cyl.bottom_radius = dr
-		cyl.height = 0.05
-		disc.mesh = cyl
-		disc.material_override = _mat(color.darkened(0.15), 0.0)
+		disc.mesh = _disc_mesh(dr)
+		disc.material_override = _flat(color.darkened(0.15), false)
 		disc.position.y = 0.04
 		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(disc)
+		if group == "unit":
+			_crowd.add(disc)
 	if group == "unit":  # a bright, unlit rim in the seat's colour: the models alone blend into the grass
 		var rim := MeshInstance3D.new()
-		var band := TorusMesh.new()
-		band.outer_radius = float(KIND_RADIUS.get(kind, 0.5)) + 0.35
-		band.inner_radius = band.outer_radius - 0.2
-		rim.mesh = band
+		rim.mesh = _rim_mesh(float(KIND_RADIUS.get(kind, 0.5)) + 0.35)
 		rim.scale = Vector3(1, 0.1, 1)
 		rim.position.y = 0.07
-		var paint := _mat(color.lightened(0.45), 0.0)
-		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		rim.material_override = paint
+		rim.material_override = _flat(color.lightened(0.45), true)
 		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(rim)
+		_crowd.add(rim)
+		_crowd.add(anim)
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
 	var r := 0.9 if group == "unit" else (3.4 if group == "field" else 1.6)
 	if group == "unit":
 		r = float(KIND_RADIUS.get(kind, 0.5)) + 0.45
-	torus.inner_radius = r - 0.1
-	torus.outer_radius = r
-	ring.mesh = torus
+	ring.mesh = _ring_mesh(r)
 	ring.scale = Vector3(1, 0.1, 1)
 	ring.position.y = 0.06
-	ring.material_override = _mat(Color(0.5, 1, 0.45), 1.5)
+	if not _shared.has("ring"):
+		_shared["ring"] = _mat(Color(0.5, 1, 0.45), 1.5)
+	ring.material_override = _shared["ring"]
 	ring.visible = false
 	node.add_child(ring)
+	if group == "unit":
+		_crowd.add(ring)
 	var bar := _make_bar(group)
 	node.add_child(bar)
 	var e := {"node": node, "model": model, "ring": ring, "bar": bar, "kind": kind, "group": group, "own": own,
@@ -1504,6 +1561,10 @@ func _flash(e: Dictionary) -> void:
 
 func _remove(id: int) -> void:
 	var e = ents[id]
+	# one of ours that was just being struck is gone: ours is never only lost to the fog, so this is news
+	if e.group in ["field", "sawmill", "tower", "standard"] and e.own and hud != null and Time.get_ticks_msec() - int(e.get("hit_ms", -100000)) < 700:
+		hud.alarm("Your %s was destroyed" % building_name(int(e.kind)))
+		Sfx.play("loss", null, -3.0)
 	if e.group == "unit" and e.own:
 		_burst(e.node.position, Color(0.8, 0.5, 1.0), 1.4)
 	elif e.group == "standard":
@@ -1574,7 +1635,12 @@ func _on_event(ev) -> void:
 		var fire := int(ev.get("value", 0))  # 0 a mine; the watch-fires send the same: 1 lit, 2 put out
 		var theban := int(Net.me_faction) == Net.FACTION_THEBES
 		if fire == 0:
-			hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
+			if not theban:
+				hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
+			elif owner == 2:
+				hud.toast("You claimed a silver mine")
+			else:
+				hud.alarm("The Spartan stripped your silver mine")
 		elif fire == 1:
 			hud.toast("You lit a watch-fire" if theban else "Thebes lit a watch-fire")
 		elif theban:
@@ -1588,7 +1654,10 @@ func _on_event(ev) -> void:
 		var power := int(ev.get("a", 0))
 		if int(ev.get("value", 0)) == 2:
 			return  # it strikes (god_fx.gd shows it); the cast was already announced
-		hud.toast(GOD_ACTS.get(power, "The gods act"))
+		var act: String = GOD_ACTS.get(power, "The gods act")
+		if power in [1, 2, 3, 6] and StatusIcons.spared(match_state(), int(Net.me_faction)):  # a curse on everyone passes a side far behind by
+			act += ". Your side is spared: you are far behind"
+		hud.toast(act)
 	elif t.contains("fire"):
 		_javelin(p, ev)
 	elif t.contains("hit"):
@@ -1797,9 +1866,13 @@ func _process(dt: float) -> void:
 	for id in ents:
 		var e = ents[id]
 		var n: Node3D = e.node
-		n.position = n.position.lerp(e.target, k)
+		# (Writing a node's place, even the same one, has the engine redo everything under it: not for one standing still.)
+		if not n.position.is_equal_approx(e.target):
+			n.position = n.position.lerp(e.target, k)
 		if e.group == "unit" or e.group == "hero":
-			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
+			var yaw := _yaw_for(e.heading)
+			if absf(angle_difference(n.rotation.y, yaw)) > 0.001:
+				n.rotation.y = lerp_angle(n.rotation.y, yaw, 1.0 - exp(-12.0 * dt))
 		if e.group == "unit" or e.group == "hero":
 			UnitMotion.drive(e, dt, int(e.order), int(e.hp), e.get("tending", false) or (int(e.kind) == 4 and e.get("busy", false) and UnitMotion.at_work(n, _work_sites)))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id) or (e.group == "sawmill" and int(inspected.get("id", 0)) == id)

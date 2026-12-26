@@ -63,6 +63,14 @@ func _run() -> void:
 		[ATHENS, 4, ["goods_sold", 9, 1, -15], ""],
 		[SPARTA, 0, ["hit", 9, 0, -1], "The Palladium protects Athens"],
 		[SPARTA, 0, ["hit", 9, 0, 12], ""],
+		[SPARTA, 0, ["standard_lost", 9, 0, THEBES], "taken by Thebes"],
+		[ATHENS, 4, ["standard_lost", 9, 0, ATHENS], "+10 Kleos"],
+		[THEBES, 1, ["standard_lost", 9, 0, ATHENS], "Athens took"],
+		[MERCHANTS, 3, ["shop_looted", 9, 0, 40], "robbed your till"],
+		[THEBES, 1, ["world_event", 2, THEBES, 3], "moonstone is yours"],
+		[ATHENS, 4, ["world_event", 22, 0, 2], "+15 Kleos"],
+		[THEBES, 1, ["world_event", 22, THEBES, 4], "You broke the truce"],
+		[THEBES, 1, ["world_event", 22, 0, 2], "weapons are free again"],
 	]
 	for c in cases:
 		net.me_faction = c[0]
@@ -73,6 +81,29 @@ func _run() -> void:
 		if (c[3] == "" and got != "") or (c[3] != "" and not got.contains(c[3])):
 			failed += 1
 			print("FAIL seat %d %s: \"%s\", wanted \"%s\"" % [c[0], c[2], got, c[3]])
+	# A task's end is told to its seat; a great work also to the others. A pact row: [id, 9, seat, terms / 100, left %, state].
+	var row := func(id: int, seat: int, faction: int, boon: int, state: int) -> Array:
+		return [id, 9, seat, float(8 | boon << 5 | 3 << 10 | faction << 28) / 100.0, 50, state, 0]
+	net.me_faction = ATHENS
+	net.me_player = 4
+	net.world = {"match": {"phase": 1}}
+	var told := func(tick: int, rows: Array) -> String:
+		hud.clear_cues()
+		hud._watch_works({"tick": tick, "objectives": rows})
+		return hud.cue_text()
+	told.call(1, [])
+	var steps := [
+		[[row.call(1, 4, ATHENS, 0, 1), row.call(2, 1, THEBES, 10, 1)], "Thebes has taken up a great work"],
+		[[row.call(1, 4, ATHENS, 0, 2), row.call(2, 1, THEBES, 10, 1)], "Your task is done"],
+		[[row.call(2, 1, THEBES, 10, 2), row.call(3, 4, ATHENS, 1, 1)], "bolts follow the Spartan"],
+		[[], "Time is up"],
+	]
+	for i in steps.size():
+		var got: String = told.call(2 + i, steps[i][0])
+		if not got.contains(steps[i][1]):
+			failed += 1
+			print("FAIL task news %d: \"%s\", wanted \"%s\"" % [i, got, steps[i][1]])
+
 	# A busy moment: sales add up on one line, and a raid is not talked over.
 	net.me_faction = ATHENS
 	net.me_player = 4
@@ -126,7 +157,7 @@ func _run() -> void:
 	var post := [1, 4, 100.0, 100.0, 0, 0, 0]
 	var seek := func(state: int, side: int) -> String:
 		return str(sites.sought({"objectives": [post, [2, 2, 124.0, 45.0, 0, state, side]]}, 0, Vector2.ZERO).get("name", ""))
-	if seek.call(3, ATHENS) != "the Palladium" or seek.call(3, MERCHANTS) != "the Palladium" or seek.call(1, SPARTA) != "the nearest trade post" or seek.call(0, 0) != "the nearest trade post":
+	if seek.call(3, ATHENS) != "the Palladium" or seek.call(3, MERCHANTS) != "the Palladium" or seek.call(1, SPARTA) != "" or seek.call(0, 0) != "":  # nothing to point at: the arrow spins
 		failed += 1
 		print("FAIL the arrow and the Palladium: %s / %s / %s" % [seek.call(3, ATHENS), seek.call(1, SPARTA), seek.call(0, 0)])
 	print("cues: %d cases, %d failed" % [cases.size(), failed])

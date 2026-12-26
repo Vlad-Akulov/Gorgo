@@ -9,6 +9,38 @@ const ATTACK_ORDER := 3  # UnitState.order: attacking
 ## Units seen to lose health in the last this-many seconds are assumed to have died (not just left view).
 const RECENT_HURT_MS := 700
 const WORK_REACH_M := 7.0  # the sim's tend and sawmill radius
+const PRAY_M := 5.5        # the sim's shrine radius and a step
+const COUNTER_M := 9.0     # how near the Exchange or the port one stands to be doing business there
+
+static var _altars: Array[Vector2] = []
+static var _counters: Array[Vector2] = []
+
+
+## Where the shrines and the trading counters are, from a view's world: call it as each arrives.
+static func places(w: Dictionary) -> void:
+	_altars.clear()
+	_counters.clear()
+	for r in w.get("shrines", []):
+		_altars.append(Vector2(float(r[1]), float(r[2])))
+	for key in ["shop", "port"]:
+		var spot: Variant = w.get(key, null)
+		if spot is Dictionary:
+			_counters.append(Vector2(float(spot.get("x", 0)), float(spot.get("y", 0))))
+
+
+## What one at peace is seen to be at (UnitAnim.chore). `s` is its speed.
+static func chore(e: Dictionary, at: Vector3, s: float) -> String:
+	if e.get("stone", false):
+		return "still"
+	if s >= 0.6:
+		return "haul" if e.get("loaded", false) else "idle"
+	var p := Vector2(at.x, at.z)
+	if _altars.any(func(a: Vector2) -> bool: return a.distance_to(p) <= PRAY_M):
+		return "pray"
+	# A Trader on a route stands only to do business; anyone else does it at a counter.
+	if (e.get("trader", false) and e.get("busy", false)) or _counters.any(func(a: Vector2) -> bool: return a.distance_to(p) <= COUNTER_M):
+		return "haggle"
+	return "idle"
 
 
 ## Is this unit beside something to work? Only a Worker with a job swings there (`busy`, order 4 on the wire).
@@ -33,6 +65,17 @@ static func stride(body: Node3D, moved: float) -> void:
 	body.rotation.z = sin(phase) * 0.07
 
 
+## Whether a unit's row differs from the one it was last made up from in nothing but where it stands and faces: then a
+## view need only move it, which for a big army is most of the work saved every frame.
+static func only_moved(was: Array, row: Array) -> bool:
+	if was.size() != row.size():
+		return false
+	for i in row.size():
+		if i != 1 and i != 2 and i != 4 and was[i] != row[i]:  # x, y, heading
+			return false
+	return true
+
+
 ## Call once per frame per unit. `order` is the snapshot's order, `hp` its current health.
 static func drive(e: Dictionary, dt: float, order: int, hp: int, working := false) -> void:
 	var anim: UnitAnim = e.get("anim")
@@ -54,6 +97,7 @@ static func drive(e: Dictionary, dt: float, order: int, hp: int, working := fals
 	if now < int(e.get("stagger_until", 0)):
 		return
 	var s: float = e["speed"]
+	anim.chore = chore(e, pos, s)
 	if not e.has("own_attack"):
 		e["own_attack"] = anim.attack_style
 	# tools are swung, whatever the unit does with its hands in a fight (the Theban Worker "casts": it only trembled)

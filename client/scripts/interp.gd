@@ -203,7 +203,8 @@ func _blend(a: Dictionary, b: Dictionary, alpha: float) -> Dictionary:
 				if alpha >= 1.0:
 					arr.append(eb)
 				continue
-			arr.append(_lerp_entity(ai[id], eb, alpha, spec))
+			var ea: Array = ai[id]
+			arr.append(eb if ea == eb else _lerp_entity(ea, eb, alpha, spec))  # one standing still needs no new row
 		for id in ai:
 			if not bi.has(id) and alpha < 1.0:
 				arr.append(ai[id])   # still there until the snapshot that dropped it
