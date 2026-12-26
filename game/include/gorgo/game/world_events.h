@@ -56,9 +56,9 @@ struct WorldEventConfig {
     int count_min = 99;           // how many kinds a match draws into its deck: all there are, unless a test wants fewer
     int count_max = 99;
     int max_each = 2;             // no kind comes more often than this in one match
-    float spacing_s = 110.0f;     // about how often one starts: a long match goes round its deck again
-    bool take_turns = false;      // world events and the nations' pacts alternate, one nation a turn (the server sets it);
-                                  // off, the oracle offers each seat pacts on its own clock
+    float spacing_s = 150.0f;     // about how often one starts, so that there is quiet between them
+    bool take_turns = false;      // the nations are offered their pacts and great works one at a time (the server sets it),
+    float turn_s = 80.0f;         // this far apart, on their own clock: fewer events do not mean fewer tasks
     float gorgon_warn_s = 12.0f;  // Gorgon's gaze: warned, then `gaze_s` of the eye shutting, stirring and opening
     float gaze_s = 64.0f;
     float eye_shut_s = 7.0f;
@@ -119,30 +119,30 @@ struct WorldEventConfig {
     int sandals_pct = 135;       // walking speed of troops and beasts
     float forge_s = 45.0f;       // Hephaestus' forge
     int forge_pct = 50;          // of a unit's silver and wood
-    float gold_s = 45.0f;        // Midas' gold
+    float gold_s = 75.0f;        // Midas' gold
     float gold_every_s = 3.0f;   // one heap for each side this often
     int gold_max = 36;           // heaps lying at once
     float gold_reach = 2.0f;
     int gold_drachma = 12, gold_silver = 8;  // what a heap is worth to the Spartan, and to a side with silver
-    float hind_s = 70.0f;        // Artemis' golden deer
+    float hind_s = 100.0f;        // Artemis' golden deer
     int hind_hp = 160;
     float hind_speed = 7.0f;     // the Spartan outruns it (12), a troop does not
     float hind_run_s = 5.0f, hind_graze_s = 3.0f;
     int hind_kleos = 5;
-    float jar_s = 60.0f;         // Pandora's jar
+    float jar_s = 100.0f;         // Pandora's jar
     int jar_hp = 250, jar_silver = 60, jar_kleos = 3, jar_swarm = 5;
     float swarm_s = 30.0f;
-    float bull_s = 60.0f;        // Ares' bronze bull
+    float bull_s = 100.0f;        // Ares' bronze bull
     int bull_hp = 500, bull_kleos = 8;
     float bull_speed = 7.5f, bull_reach = 2.2f;
     int bull_damage = 30, bull_hero_damage = 15, bull_building_damage = 25;
-    float fleece_s = 90.0f;      // the Golden Fleece: carried this long by one side, all told
+    float fleece_s = 110.0f;      // the Golden Fleece: carried this long by one side, all told
     float fleece_hold_s = 30.0f;
     int fleece_kleos = 10, fleece_silver = 60;
     float treasure_reach = 2.0f;
-    float bolt_s = 60.0f;        // Zeus' thunderbolt
+    float bolt_s = 100.0f;        // Zeus' thunderbolt
     float bolt_charge_s = 5.0f, bolt_reach = 40.0f;
-    float apple_s = 45.0f;       // Eris' apple
+    float apple_s = 100.0f;       // Eris' apple
     float strife_s = 30.0f;
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;

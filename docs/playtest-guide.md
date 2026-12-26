@@ -40,7 +40,7 @@ note whatever feels wrong.
   ([boons](features/relic.md)). The minimap shows where it stands or lies and whose it is; a carried one only if you can
   see who carries it.
 - **World events** now change the whole match: Poseidon's rivers, Circe's pigs, the Gorgon's gaze, the restless dead,
-  Dionysus' revel, Prometheus' fire and Boreas' winter ([disasters](features/disasters.md)). They take turns with the nations' pacts.
+  Dionysus' revel, Prometheus' fire and Boreas' winter ([disasters](features/disasters.md)). The nations are offered their pacts in turn, on a clock of their own.
 - **Great works:** each nation's first pact turns offer a heavy price for a power that lasts the match, three per
   nation and one drawn at random each turn ([list](features/great-works.md)). The newest: Zeus' Javelins, Dragon's
   Teeth, Demeter's Bounty and Hermes' Monopoly.
