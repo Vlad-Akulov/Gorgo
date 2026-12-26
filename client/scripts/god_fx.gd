@@ -691,7 +691,6 @@ func _update_lodes(w: Dictionary, t: float) -> void:
 		if not _lodes.has(id):
 			var root := Node3D.new()
 			add_child(root)
-			root.position = _ground_at(Vector2(float(row[2]), float(row[3])))
 			var shard := CylinderMesh.new()
 			shard.top_radius = 0.0
 			shard.bottom_radius = 0.35
@@ -710,6 +709,8 @@ func _update_lodes(w: Dictionary, t: float) -> void:
 			beam.cap_bottom = false
 			_part(beam, Color(1.0, 0.85, 0.35, 0.3), Vector3(0, 9.0, 0), 1.5, root)
 			_lodes[id] = root
+		# Every frame: the row can arrive before MapView has cut the pass, when the ground here is still the peak.
+		(_lodes[id] as Node3D).position = _ground_at(Vector2(float(row[2]), float(row[3])))
 		(_lodes[id] as Node3D).scale = Vector3.ONE * (1.0 + 0.04 * sin(t * 3.0))
 	for id in _lodes.keys():
 		if not seen.has(id):

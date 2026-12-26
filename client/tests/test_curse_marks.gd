@@ -1,4 +1,4 @@
-## Curses ring what they actually hold back (both cities' buildings), and a whisper rings again after a rematch
+## Curses ring what they actually hold back (both cities' buildings), ore comes down with a mountain split under it, and a whisper rings again after a rematch
 ## has handed its row id out a second time.
 ##   godot --headless --path client -s res://tests/test_curse_marks.gd
 extends SceneTree
@@ -23,6 +23,19 @@ func _run() -> void:
 			if not fx._marks.has(prefix + str(id)):
 				print("FAIL no %s ring on building %d" % [curse, id])
 				failed += 1
+
+	# The ore of a split mountain is heard of before the ground is cut: it must come down with it.
+	var ground := [13.0]
+	var split: Node3D = load("res://scripts/god_fx.gd").new()
+	split.setup(func(_x: float, _y: float) -> float: return ground[0], false)
+	root.add_child(split)
+	var ore := {"objectives": [[9, split.LODE_KIND, 5.0, 5.0, 100, 0, 0]]}
+	split._update_lodes(ore, 0.0)
+	ground[0] = 0.0
+	split._update_lodes(ore, 0.1)
+	if (split._lodes[9] as Node3D).position.y != 0.0:
+		print("FAIL the ore hangs at height %s over the cut pass" % (split._lodes[9] as Node3D).position.y)
+		failed += 1
 
 	var cue: CanvasLayer = load("res://scripts/whisper_cue.gd").new()
 	root.add_child(cue)
