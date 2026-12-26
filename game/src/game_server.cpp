@@ -507,6 +507,8 @@ void GameServer::publish() {
         s.owner = kObjRelic;
         // progress = how far a foe is through taking it, reserved[0] = RelicState, reserved[1] = whose (Faction; 0 nobody's)
         s.progress = uint8_t(std::clamp(int(r.taking / std::max(0.1f, config_.sim.objectives.relic_take_s) * 100.0f), 0, 100));
+        if (r.state() == RelicState::Loose && sim_->relic_wait() > 0)  // loose and not yet to be taken: progress = half the seconds left
+            s.progress = uint8_t(std::clamp(int(std::ceil(sim_->relic_wait() / 2.0f)), 1, 255));
         s.reserved[0] = uint8_t(r.state());
         s.reserved[1] = uint8_t(sim_->relic_side());
         // Everyone is told whose it is; where it is only while it stands or lies somewhere. On somebody's back it has

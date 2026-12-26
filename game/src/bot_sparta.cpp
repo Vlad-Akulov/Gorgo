@@ -113,6 +113,7 @@ void Bot::plan_raid(const Sim& sim, uint8_t player, const Hero& h) {
                 const float a = float(k) * kTwoPi / 16.0f;
                 const Vec2 at = b.pos + Vec2{std::cos(a), std::sin(a)} * out;
                 if (!sim.map().walkable(at) || sim.map().ray_distance(at, normalized(b.pos - at), out) < out - 2.5f) continue;
+                if (sim.towers_guard(b, at)) continue;  // too far off to harm it
                 const int over = towers_over(sim, at, b.owner);
                 if (over < towers || (over == towers && distance(h.pos, at) < walk)) from = at, towers = over, walk = distance(h.pos, at);
             }
@@ -130,7 +131,7 @@ bool Bot::press_raid(Sim& sim, uint8_t player, const Hero& h, HeroInput& in) {
     const WeaponStats& w = weapon_stats(WeaponBase(h.weapon));
     const float d = distance(h.pos, b.pos);
     const bool there = w.melee ? d < w.reach + 1.5f
-                               : d < kRaidStandoffM + 16.0f && distance(h.pos, raid_from_) < 4.0f && map.ray_distance(h.pos, normalized(b.pos - h.pos), d) >= d - 2.5f;
+                               : d < kRaidStandoffM + 16.0f && distance(h.pos, raid_from_) < 4.0f && !sim.towers_guard(b, h.pos) && map.ray_distance(h.pos, normalized(b.pos - h.pos), d) >= d - 2.5f;
     if (there) {
         const Vec2 to = b.pos - h.pos;
         const float flight = d / std::max(1.0f, w.melee ? 60.0f : w.speed);
@@ -308,10 +309,10 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             return plan;
         }
     }
-    // 2. The relic: he keeps it once he has it (no tower shoots at him, and he heals); otherwise go and pick it up,
+    // 2. The relic: he keeps it once he has it (he heals out of a fight); otherwise go and pick it up,
     // or stand it out of its keepers' hands.
     const Relic& r = sim.relic();
-    if (r.id && !r.carrier && !r.bearer && distance(r.pos, h.pos) < (r.shrine < 0 ? 160.0f : 260.0f) && !covered(sim, r.pos, player)) return at(Errand::Relic, r.pos, 1.5f), plan;
+    if (sim.relic_wait() <= 0 && r.id && !r.carrier && !r.bearer && distance(r.pos, h.pos) < (r.shrine < 0 ? 160.0f : 260.0f) && !covered(sim, r.pos, player)) return at(Errand::Relic, r.pos, 1.5f), plan;
     for (const WorldEvent& e : sim.world_events())  // a fallen star: the first to stand there is paid
         if (e.kind == WorldEventKind::FallenStar && !e.claimed &&
             e.left > 6.0f && distance(e.pos, h.pos) < 220.0f && !covered(sim, e.pos, player)) return at(Errand::Star, e.pos, 2.5f), plan;

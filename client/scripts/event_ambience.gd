@@ -95,7 +95,7 @@ func _process(dt: float) -> void:
 
 
 func _sound() -> void:
-	var on := Sfx.enabled and strength > 0.0 and BEDS.has(kind)
+	var on := Sfx.enabled and strength > 0.0 and BEDS.has(kind) and Sfx._listener().x < 4000.0  # no weather underground
 	if not on:
 		if _bed.playing:
 			_bed.stop()

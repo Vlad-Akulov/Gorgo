@@ -34,6 +34,7 @@ var _maze_goal: Label      # what to do in the Labyrinth, empty on the surface
 const THREAD_COL := Color(1.0, 0.85, 0.3)
 const HEART_COL := Color(1.0, 0.35, 0.3)
 var _carrying := false
+var _asleep := 0  # seconds until the Palladium he stands near can first be taken
 var _taking := 0  # percent of the way to taking the Palladium from a shrine he stands at
 const WAY_OUT := ["Drachma and goods", "a chest of Drachma", "the glory of the bull (Kleos)", "a merchant's bales of goods"]  # maze_server.cpp kShares
 var _prize := 0  # which of them this visit's way out holds
@@ -160,6 +161,7 @@ func _process(dt: float) -> void:
 	_maze_goal.visible = not is_instance_valid(intro)  # the first-run card stands in the same place
 	_carrying = false
 	_taking = 0
+	_asleep = 0
 	_shop_valid = false
 	var shop = w.get("shop", null)
 	var season := 1
@@ -265,6 +267,8 @@ func _process(dt: float) -> void:
 			_carrying = int(o[5]) == 1
 			if d <= 4.0 and int(o[5]) == 3 and int(o[6]) != 1:
 				_taking = int(o[4])
+			if d <= 8.0 and int(o[5]) == 0:
+				_asleep = int(o[4]) * 2
 			if (int(o[5]) == 0 or (int(o[5]) == 3 and int(o[6]) != 1)) and not MazeView.inside(hp.x):
 				_objs.append([p3, RELIC_COL, "PALLADIUM  %dm" % int(d)])
 	if maze_rows > 0:
@@ -312,6 +316,8 @@ func _process(dt: float) -> void:
 		prompt = "T: trade with the Trader"
 	elif _market_name != "" and _goods > 0:
 		prompt = "T: trade at the %s" % _market_name
+	elif _asleep > 0:
+		prompt = "The Palladium can be taken in %d:%02d" % [_asleep / 60, _asleep % 60]
 	elif _taking > 0:
 		prompt = "Taking the Palladium: %d%%" % _taking
 	elif not below and best != null and best_d <= MINE_RADIUS:  # (before anything else near by: this is what standing here does)

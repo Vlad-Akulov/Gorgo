@@ -101,7 +101,7 @@ void Sim::tick_relic(float dt) {
         }
         return;
     }
-    if (pigs()) return;
+    if (pigs() || relic_wait() > 0) return;
 
     // Lying free, any taker picks it up; enshrined, a foe must hold the ground with its keepers gone.
     uint32_t hero = 0, unit = 0;

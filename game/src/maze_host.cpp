@@ -397,7 +397,11 @@ bool MazeHost::step_seal(const std::vector<Body>& heroes, Outcome& out) {
         }
         const bool den = by >= 0;
         if (by == kByChamber) chamber_rest_ = kDenRestTicks;
-        if (den) den_state_[size_t(sealed_den_)].rest = kDenRestTicks;
+        if (den) {
+            Den& d = den_state_[size_t(by)];
+            d.rest = kDenRestTicks, d.slain = slain;
+            if (!slain) out.dozed = by, d.alive = false;
+        }
         sealed_ = -1, sealed_den_ = kByGods;
         const rooms::Links was = links_;
         if (before_seal_ != links_) apply(before_seal_);
@@ -413,9 +417,10 @@ bool MazeHost::step_seal(const std::vector<Body>& heroes, Outcome& out) {
     }
     for (size_t k = 0; k < den_rooms_.size() && k < den_state_.size(); ++k) {
         const Vec2 c = room_pos(den_rooms_[k]);
-        const Den& d = den_state_[k];
-        if (!d.alive || d.rest > 0 || !within(d.pos, c, 6.0f) || (beast_alive_ && distance(beast, c) < 12.0f)) continue;
+        Den& d = den_state_[k];
+        if (d.slain || d.rest > 0 || (d.alive && !within(d.pos, c, 6.0f)) || (beast_alive_ && distance(beast, c) < 12.0f)) continue;
         if (shut(den_rooms_[k], int(k), kSealTicks, heroes)) {
+            if (!d.alive) out.roused = int(k), d.alive = true, d.pos = c;
             out.sealed = true;
             return true;
         }

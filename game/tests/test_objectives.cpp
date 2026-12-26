@@ -28,6 +28,7 @@ struct Rig {
     static SimConfig safe(SimConfig c) {
         c.match_seconds = 600.0f;
         c.objectives.has_relic_spot = true;
+        c.objectives.relic_wake_s = 0;
         c.objectives.relic_spot = {110.0f, 40.0f};
         return c;
     }

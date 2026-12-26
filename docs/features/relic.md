@@ -7,7 +7,7 @@ the start. Whoever has her gets their side's boon, for as long as they keep her.
 
 | Who | How they get it | Boon |
 | --- | --- | --- |
-| Sparta | The Spartan walks to it and keeps it on him | No tower shoots at him; he heals 4 a second |
+| Sparta | The Spartan walks to it and keeps it on him | He heals 2 a second once unhurt for 5 s |
 | Thebes | A soldier sent to it carries it home | Every soldier they raise comes with a second one, while there is room (not Brutes or Ballistas) |
 | Athens | A soldier sent to it carries it home | No Athenian building or cart can be harmed |
 | Corinth | A guard carries it to the Exchange | Everything Corinth earns by trade is doubled |
@@ -16,6 +16,8 @@ The Spartan may also hand it to any city at the Exchange, for 60 Drachma and 5 K
 
 While Athens has it, units, towers, monsters and bots that choose their own targets pass over its buildings and
 carts. A unit its player sends at one goes, and holds its blow; the Palladium's knell sounds as the order is given.
+
+It cannot be taken in the first 5 minutes of a match (a fifth of a shorter one).
 
 ## Changing hands
 
@@ -34,9 +36,16 @@ carts. A unit its player sends at one goes, and holds its blow; the Palladium's 
 ## Where to change it
 
 The numbers are in `ObjectiveConfig` (`game/include/gorgo/game/objectives.h`). The rules are in `game/src/relic.cpp`.
-Each boon is applied where its system lives: towers and healing and the Theban twin and Athenian buildings in
+Each boon is applied where its system lives: healing and the Theban twin and Athenian buildings in
 `sim.cpp`, Corinth's gains through `Sim::corinth_mult`. The words for them are in `client/scripts/relic.gd`. Bots go
 for it in `Bot::seek_relic` and the Spartan bot's errands. All numbers are unplayed guesses.
 
 Hitting something it protects says so to whoever struck ("The Palladium protects Athens"), with a clank. While a city or
 Corinth has it, the Spartan's golden arrow (hold R) points to it when nothing else is asking for him.
+
+## Towers guard their town
+
+A standing tower guards itself and its city's buildings within its range. The Spartan's throws harm them only when made
+from within `TowerConfig::guard_m` (30 m) of a tower that guards them, with a clear line from it. Otherwise they clatter
+off and the client says why. This holds with the double javelin and Zeus' Javelins too (Zeus' bursts never harmed
+buildings). Buildings with no tower near are as open as before.

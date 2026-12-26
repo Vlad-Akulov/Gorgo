@@ -26,7 +26,8 @@ const SPARTA := {
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [
-		"The Palladium (the relic): while you carry it no tower shoots you and you heal. Keep it, or give it to a city at the Exchange; each gets its own boon.",
+		"Towers guard their town: your throws harm it, or them, only from within 30 m of a tower that can see you.",
+		"The Palladium (the relic): it cannot be taken in the first 5 minutes. While you carry it you slowly heal out of a fight. Keep it, or give it to a city at the Exchange; each gets its own boon.",
 		"Cities want your pelts and adamantium. While one is after yours it may turn friend: its fighters let you by and it pays half again. What you sell arms it.",
 		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it, and half your pelts and adamantium. Sidestep the Minotaur's charge.",
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
