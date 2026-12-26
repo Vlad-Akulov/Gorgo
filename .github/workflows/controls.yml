@@ -44,6 +44,9 @@ jobs:
       - name: End of a match, and leaving it
         if: matrix.seats == 'thebes'
         run: '"$RUNNER_TEMP/godot/$GODOT_ZIP" --headless --path client -s res://tests/test_match_over.gd'
+      - name: What blocks a walker is what is drawn
+        if: matrix.seats == 'thebes'
+        run: '"$RUNNER_TEMP/godot/$GODOT_ZIP" --headless --path client -s res://tests/test_hitboxes.gd'
       - name: Logs
         if: failure()
         run: tail -n 40 /tmp/controls_*.log /tmp/gorgo_server.log /tmp/gorgo_bridge.log

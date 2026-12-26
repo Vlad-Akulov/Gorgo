@@ -442,6 +442,6 @@ TEST(predictor_blocks_the_athenian_agora) {
         if (b.kind == BuildingKind::ToothField && server.sim().player(b.owner)->faction == Faction::Athens) agora = b.pos;
     CHECK(agora.x >= 0);
     bool blocked = false;
-    for (const auto& block : solid_blocks(client.world())) blocked |= distance(block.pos, agora) < 0.1f;
+    for (const auto& block : solid_blocks(client.world())) blocked |= distance(block.pos, agora) < 3.0f;  // its stalls stand round the middle
     CHECK(blocked);
 }

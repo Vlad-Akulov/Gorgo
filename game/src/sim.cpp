@@ -675,10 +675,10 @@ void Sim::refresh_blocks() {
     std::vector<GameMap::Block> blocks;
     blocks.reserve(buildings_.size() + nodes_.size());
     for (const auto& [id, b] : buildings_) {
-        const Vec2 half = building_half(int(b.kind), b.owner < players_.size() && players_[b.owner].faction == Faction::Athens);
-        if (b.hp > 0 && half.x > 0) blocks.push_back({b.pos, half});
+        const bool athens = b.owner < players_.size() && players_[b.owner].faction == Faction::Athens;
+        if (b.hp > 0) GameMap::add_building_blocks(blocks, int(b.kind), athens, b.pos);
     }
-    for (const auto& [id, n] : nodes_) blocks.push_back({n.pos, kMineHalf});
+    for (const auto& [id, n] : nodes_) GameMap::add_building_blocks(blocks, 0, false, n.pos);
     map_->set_blocks(std::move(blocks));
 }
 
