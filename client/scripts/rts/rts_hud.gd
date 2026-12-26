@@ -59,6 +59,12 @@ const SOW := [
 	{"kind": 10, "name": "Ballista", "cost": 80, "key": "8"},
 ]
 
+const SOLDIER_ORDERS := [
+	["attack_move", "A", "Attack-move", "Click a spot: they march there and fight whatever they meet on the way."],
+	["hold", "E", "Hold position", "They stand exactly here and strike only what comes within reach. Nothing draws them off."],
+	["defend", "D", "Defend area", "Click a spot: they go there, fight anything that comes near it, never go far from it, and walk back."],
+	["stop", "S", "Stop", "Drop their orders. With no order a soldier goes a few steps after a near enemy, then walks back."],
+]
 var view
 var bronze_label: Label
 var hire_button: Button
@@ -71,6 +77,9 @@ var score_label: Label
 var clock_label: Label
 var banner: Label
 var idle_button: Button
+var order_row: HBoxContainer   # the soldiers' orders, up while any are picked
+var order_buttons := {}        # "attack_move", "hold", "defend", "stop" -> IconButton
+var order_label: Label         # what the picked soldiers are doing
 var info_label: Label
 var hint_label: Label
 const HIRE_HELP := "Pay Corinth for a guard of your own (two at most). They take no room under your population cap: right click a Trader to have them walk with it."
@@ -204,6 +213,25 @@ func _ready() -> void:
 	idle_button.visible = false
 	idle_button.pressed.connect(func(): view.select_next_idle())
 	info_row.add_child(idle_button)
+	order_row = HBoxContainer.new()
+	col.add_child(order_row)
+	for o in SOLDIER_ORDERS:
+		var card := {"title": o[2], "key": o[1], "body": o[3]}
+		var ob := IconButton.new(o[1], func(): return card)
+		ob.custom_minimum_size = Vector2(52, 52)
+		ob.set_picture(load("res://assets/icons_orders/%s.svg" % o[0]))
+		order_row.add_child(ob)
+		order_buttons[o[0]] = ob
+	order_buttons["attack_move"].pressed.connect(func(): view.arm_attack())
+	order_buttons["hold"].pressed.connect(func(): view.hold_position())
+	order_buttons["defend"].pressed.connect(func(): view.arm_defend())
+	order_buttons["stop"].pressed.connect(func(): view.command("stop", Vector2.ZERO))
+	order_label = _label("", 14, Color(1, 0.95, 0.75))
+	order_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	order_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	order_row.add_child(order_label)
+	order_row.visible = false
 	field_label = _label("Tooth field", 16, UiKit.accent_text())
 	col.add_child(field_label)
 	field_bar = ProgressBar.new()
@@ -306,6 +334,27 @@ func _ready() -> void:
 	add_child(box_layer)
 	for b in find_children("*", "Button", true, false):
 		(b as Button).focus_mode = Control.FOCUS_NONE  # a clicked button must not eat Space and repeat itself
+
+## Which orders the picked soldiers are under, in words, and the button lit for the one they all share.
+func _update_orders() -> void:
+	var ids: Array = view.picked_fighters()
+	order_row.visible = not ids.is_empty()
+	if ids.is_empty():
+		return
+	var tally := {}
+	for id in ids:
+		var e: Dictionary = view.ents[id]
+		var doing: String = ["", "holding", "defending"][int(e.get("posture", 0))]
+		if doing == "":
+			doing = ["guarding", "moving", "attack-moving", "fighting"][clampi(int(e.order), 0, 3)]
+		tally[doing] = int(tally.get(doing, 0)) + 1
+	var parts := []
+	for doing in ["holding", "defending", "attack-moving", "moving", "fighting", "guarding"]:
+		if tally.has(doing):
+			parts.append("%d %s" % [tally[doing], doing])
+	order_label.text = ", ".join(parts)
+	for pair in [["hold", "holding"], ["defend", "defending"], ["attack_move", "attack-moving"]]:
+		order_buttons[pair[0]].self_modulate = Color(1.9, 1.6, 0.5) if int(tally.get(pair[1], 0)) == ids.size() else Color.WHITE
 
 func _order(row: Control, key: String, symbol: String, describe: Callable, act: Callable) -> Button:
 	var b := IconButton.new(key, describe)
@@ -482,7 +531,7 @@ func _process(dt: float) -> void:
 	# The panel reads the whole town several times over (every button asks what you own), so ten times a second is
 	# enough; a new selection or order mode still shows at once.
 	_refresh_in -= dt
-	var now := "%s %d %s %s" % [view.selected.keys(), view.selected_field, view.build_mode, view.attack_armed]
+	var now := "%s %d %s %s %s" % [view.selected.keys(), view.selected_field, view.build_mode, view.attack_armed, view.defend_armed]
 	if _refresh_in <= 0.0 or now != _shown:
 		_refresh_in = 0.1
 		_shown = now
@@ -601,6 +650,9 @@ func _refresh() -> void:
 		info_label.text += "   (%s idle)" % ("all" if picked_idle == total else str(picked_idle))
 	if view.attack_armed:
 		info_label.text += "   [attack-move: click a target]"
+	if view.defend_armed:
+		info_label.text += "   [defend: click the spot]"
+	_update_orders()
 
 	var field: Dictionary = view.active_field()
 	var picked := _picked_field()

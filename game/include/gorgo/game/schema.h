@@ -129,6 +129,7 @@ inline constexpr uint8_t kOrderFire = 0x40; // ... the sacred fire
 inline constexpr uint8_t kOrderGiant = 0x08;  // one of Corinth's Cyclopes
 inline constexpr uint8_t kOrderStone = 0x80;  // turned to stone by the Gorgon
 inline constexpr uint8_t kUnitSickBit = 0x80;  // over UnitState::faction: it has Apollo's plague (flags and order are full)
+inline constexpr int kUnitPostureShift = 4;  // ... and its Unit::Posture, two bits
 inline constexpr uint8_t kUnitShadeBit = 0x40;  // ... and it is a shade: a soldier Dragon's Teeth brought up
 inline constexpr uint8_t kWireShade = 11;       // the beast kind sent for one of the restless dead (objectives.h kShade)
 inline constexpr uint8_t kHeroSickBit = 0x02;  // in HeroState::reserved, beside the bash held
