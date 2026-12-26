@@ -74,7 +74,7 @@ note whatever feels wrong.
   returns each time, charges three times and smashes through a wall to reach you. No map or waypoints down there.
 - **Athenian pikemen** replace the shield wall: long reach, no shield.
 - **Thebes and Athens** hold up to 40 people, and Thebes start with a second Sawmill. No city can be left with no way back.
-- **The Stomping Giant** only comes after 10 minutes, against a side 50 Kleos ahead, and never near the town of a side far behind.
+- **Typhon** only comes after 10 minutes, against a side 50 Kleos ahead, and never near the town of a side far behind.
 
 ## Numbers we are least sure of
 

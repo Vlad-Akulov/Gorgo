@@ -303,7 +303,7 @@ def wooden_cart(m, A, B):
     for x in (-0.75, 0.75):
         for i in range(10):
             a = 2 * PI * i / 10
-            m.box(B, (x, R + R * math.sin(a), R * math.cos(a)), (0.1, 0.12, 0.38), rot=(-a, 0, 0), y0=False)
+            m.box(B, (x, R + R * math.sin(a), R * math.cos(a)), (0.1, 0.12, 0.38), rot=(PI / 2 - a, 0, 0), y0=False)  # end to end round the wheel
         for a in (0, PI / 4, PI / 2, 3 * PI / 4):
             m.box(A, (x, R, 0), (0.07, 0.07, 2 * R), rot=(a, 0, 0), y0=False)
         cylx(m, B, x - 0.06, R, 0, 0.1, 0.12, 6)
@@ -314,7 +314,7 @@ def wooden_cart(m, A, B):
     for sz in (-1, 1):
         m.box(A, (0, 0.75, sz * 0.92), (1.3, 0.4, 0.06))
     for x in (-0.3, 0.3):
-        cylz(m, A, x, 0.55, 0.9, 0.045, 1.5, 5)  # shafts
+        cylz(m, A, x, 0.66, 0.9, 0.045, 1.5, 5)  # shafts, under the bed
     m.sphere(B, (-0.25, 1.0, -0.3), 0.28, squash=0.8)
     m.sphere(B, (0.25, 1.0, -0.4), 0.26, squash=0.8)
     m.sphere(B, (0.0, 1.0, 0.3), 0.27, squash=0.8)

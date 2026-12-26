@@ -189,7 +189,7 @@ void Sim::tick_objectives(float dt) {
     // ---- beasts
     if (!hydra_come_ && c.hydra_at > 0 && c.beast_count > 0 && config_.match_seconds - seconds_left_ >= c.hydra_at * config_.match_seconds) wake_hydra();
     for (auto& [id, b] : beasts_) {
-        if (b.feast) continue;  // Circe's feeding monsters move to their own rule (disasters.cpp)
+        if (b.feast || b.brood) continue;  // Circe's feeding monsters and Typhon's runners move to their own rules
         if (b.hp <= 0) {
             if (b.sown) continue;
             b.respawn -= dt;
@@ -401,7 +401,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
         b.combo = 0, b.combo_bit = false, b.rock_left = 0;
         return true;
     }
-    if (b.hp <= 0 && b.restless) {  // back to bones: no bounty for the already dead
+    if (b.hp <= 0 && (b.restless || b.brood)) {  // back to bones: no bounty for the already dead, nor for a runner
         b.hp = 0, b.chasing = false;
         return true;
     }

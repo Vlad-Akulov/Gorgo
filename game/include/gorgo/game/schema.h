@@ -71,7 +71,11 @@ inline constexpr uint8_t kObjBlood = 35, kObjRace = 36;
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
-inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
+// Typhon, the Gods' Giant (reserved[0] = kTyphonStomp.. what he is winding up, reserved[1] = percent of it done), and a
+// Labyrinth cue heard at x, y
+inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;
+inline constexpr uint8_t kObjTyphonRock = 37;  // where a mountain he throws will stand: progress = percent of the way, reserved[0] = 1 once in the air
+inline constexpr uint8_t kTyphonStomp = 1, kTyphonBrood = 2, kTyphonRock = 3;
 inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
 inline constexpr uint8_t kObjBeacon = 6;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent

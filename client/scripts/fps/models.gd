@@ -52,7 +52,7 @@ static func make(entity: String, fallback: Callable) -> Node3D:
 const HydraRig := preload("res://scripts/hydra_rig.gd")
 const MonsterRig := preload("res://scripts/monster_rig.gd")
 const SkinnedMonster := preload("res://scripts/skinned_monster.gd")
-const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore", "monster_cyclops", "monster_harpy", "monster_griffin", "monster_spartos", "monster_shade"]
+const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore", "monster_cyclops", "monster_harpy", "monster_griffin", "monster_spartos", "monster_shade", "monster_brood"]
 const FLIGHT_HEIGHT := [0.0, 1.2, 2.5, 4.0]  # kFlightHeight (objectives.h)
 ## The long-bodied beasts by their number in BEAST_MODELS: half length and half width of what stands on the ground.
 const BEAST_SPANS := {0: Vector2(1.0, 0.5), 1: Vector2(0.8, 0.35), 2: Vector2(1.2, 0.5), 4: Vector2(1.3, 0.9),
@@ -263,18 +263,6 @@ static func relic_placeholder() -> Node3D:
 	s.radius = 0.3
 	s.height = 0.6
 	root.add_child(part(s, Color(0.4, 0.9, 1.0), Vector3(0, 2.1, 0), 1.0))
-	return root
-
-
-## The Gods' Giant: a very large figure with a glowing head.
-static func giant_placeholder() -> Node3D:
-	var root := Node3D.new()
-	var body := capsule(1.6, 7.0)
-	root.add_child(part(body, Color(0.55, 0.2, 0.15), Vector3(0, 4.0, 0), 0.2))
-	var s := SphereMesh.new()
-	s.radius = 1.2
-	s.height = 2.4
-	root.add_child(part(s, Color(1.0, 0.5, 0.2), Vector3(0, 8.6, 0), 1.8))
 	return root
 
 

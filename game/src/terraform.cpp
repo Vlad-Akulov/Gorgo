@@ -16,7 +16,7 @@ constexpr size_t kMaxEdits = 96;  // changed tiles in one match
 }  // namespace
 
 // The tiles a power aimed at `aim` would change, and what to. Empty: it cannot be done there.
-std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
+std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim, std::vector<Vec2> also) const {
     const GameMap& m = *map_;
     const int ax = m.tile_of(aim.x), ay = m.tile_of(aim.y);
     if (!m.in_bounds_tile(ax, ay)) return {};
@@ -75,13 +75,17 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
     if (port_.exists()) places.push_back(port_.pos);
     if (relic_.id) places.push_back(relic_.pos);
     for (const Vec2 p : scenery_places()) places.push_back(p);
-    for (const char* who : {"sparta", "thebes"})
+    for (const char* who : {"athens", "sparta", "thebes"})
         if (m.has_start(who)) places.push_back(m.start(who));
     const float clear = m.tile_size();
     for (const TileEdit& e : plan) {
         const Vec2 c = m.tile_center(e.tx, e.ty);
         for (const Vec2 p : places)
             if (std::fabs(p.x - c.x) < clear && std::fabs(p.y - c.y) < clear) return {};
+    }
+    for (const Vec2 p : also) {  // (whoever stands on a changing tile is set down beside it: settle_ground)
+        const bool under = std::any_of(plan.begin(), plan.end(), [&](const TileEdit& e) { return e.tx == m.tile_of(p.x) && e.ty == m.tile_of(p.y); });
+        if (!under) places.insert(places.begin(), p);
     }
     const auto reachable = [&](const GameMap& g) {  // which of the places can be walked to from the first start
         std::vector<char> seen(size_t(g.width() * g.height()), 0);
@@ -114,8 +118,8 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
     return plan;
 }
 
-void Sim::terraform(Power power, Vec2 aim) {
-    const auto plan = plan_terraform(power, aim);  // things may have moved in since the cast
+void Sim::terraform(Power power, Vec2 aim, std::vector<Vec2> also) {
+    const auto plan = plan_terraform(power, aim, std::move(also));  // things may have moved in since the cast
     if (plan.empty()) return;
     const GodConfig& g = config_.gods;
     if (power == Power::RaiseCrag)
