@@ -263,6 +263,7 @@ const WORK_KIND := 29
 const WOOD_TASK := 15  # PactTask::ShrineWood
 const QUARRY_TASKS := [24, 29]  # the animal itself is the mark
 const WORK_BEARER := 128  # on the row's seat: it follows whoever carries a quest's prize
+const WORK_DROPPED := 64  # ... a torch lying where its runner fell
 const BRAZIER_Y := 1.55   # the shrine model's own bowl (props.py altar_shrine); its roof starts at 2.7
 const ALTAR_TOP := 1.1
 var _works := {}  # row id -> {root, pile, fire}
@@ -275,10 +276,14 @@ func _draw_works(w: Dictionary) -> void:
 			continue
 		var id := int(row[0])
 		live[id] = true
+		var dropped := int(row[6]) & WORK_DROPPED != 0
+		if _works.has(id) and _works[id]["dropped"] != dropped:  # fallen, or picked up again: it looks different
+			(_works[id]["root"] as Node).queue_free()
+			_works.erase(id)
 		if not _works.has(id):
 			var at := Vector2(float(row[2]), float(row[3]))
 			var shrined: bool = (w.get("shrines", []) as Array).any(func(r: Array) -> bool: return Vector2(float(r[1]), float(r[2])).distance_to(at) < 1.0)
-			_works[id] = _build_work(at, int(row[5]), shrined, int(row[6]) & WORK_BEARER != 0)
+			_works[id] = _build_work(at, int(row[5]), shrined, int(row[6]) & WORK_BEARER != 0, dropped)
 		(_works[id]["root"] as Node3D).position = _ground_at(Vector2(float(row[2]), float(row[3])))  # a quest's place moves on
 		var done := float(row[4]) / 100.0
 		var parts: Array = _works[id]["parts"]
@@ -293,18 +298,29 @@ func _draw_works(w: Dictionary) -> void:
 			_works.erase(id)
 
 
-func _build_work(at: Vector2, task: int, shrined: bool, bearer: bool) -> Dictionary:
+func _build_work(at: Vector2, task: int, shrined: bool, bearer: bool, dropped: bool) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = _ground_at(at)
 	var parts: Array = []
-	var out := {"root": root, "parts": parts}
+	var out := {"root": root, "parts": parts, "dropped": dropped}
 	var wood := Color(0.55, 0.38, 0.2)
 	if bearer:  # the prize, burning over its carrier's head
 		var prize := _offering_fire(0.8)
 		prize.position.y = 2.6
 		root.add_child(prize)
 		out["fire"] = prize
+	elif dropped:  # the torch itself, on the ground and still alight
+		var haft := CylinderMesh.new()
+		haft.top_radius = 0.09
+		haft.bottom_radius = 0.05
+		haft.height = 1.3
+		var stick := _part(haft, wood, Vector3(0, 0.2, 0), 0.0, root)
+		stick.rotation.z = -1.35  # its burning end a little off the ground, toward +x
+		var flame := _offering_fire(0.7)
+		flame.position = Vector3(0.63, 0.34, 0)
+		root.add_child(flame)
+		out["fire"] = flame
 	elif task in QUARRY_TASKS:
 		pass
 	elif task == WOOD_TASK:
