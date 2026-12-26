@@ -1170,6 +1170,9 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         price(5, std::min(sim.kleos(Faction::Thebes), sim.kleos(Faction::Athens)) > sim.kleos(Faction::Merchants) ? 130 : 100);  // trailing both: take more at the dock
         act(MerchantAction::Withhold, 3.0f, s >= goal * 8 / 10 && s > th ? 1.0f : 0.0f);
     }
+    // Cargo already paid for (the sacred fire, a raw ore, bars waiting at the forge) with no caravan left to fetch it:
+    // a new one comes before anything else the silver could buy, or ships and blades eat it for minutes on end.
+    if (caravan_needed(sim, player) && !act(MerchantAction::Caravan)) return;
     // A pact to raise caravans or guards is met by raising them, whatever the till holds.
     constexpr int kBotBlades = 4;  // the seat can hire without end: the bot keeps a small band and its silver
     if (pact_wants(sim, player, PactTask::Raise) && sim.merchant().guards < kBotBlades)
@@ -1207,6 +1210,17 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         if (!act(MerchantAction::SellBar, first)) act(MerchantAction::SellBar, 3.0f - first);
     }
     route_caravans(sim, player);
+}
+
+bool Bot::caravan_needed(const Sim& sim, uint8_t player) {
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader) return false;
+    const Building* forge = theban_forge(sim);
+    const bool fire = forge && sim.trade_open(Faction::Merchants, Faction::Thebes) &&
+                      (sim.merchant().fire_at_dock || sim.merchant().fire_due > 0 || forge->bars_merchants > 0);
+    const bool ore = sim.craftsman() && sim.trade_open(Faction::Merchants, Faction::Athens) &&
+                     (sim.merchant().ore_at_dock > 0 || sim.merchant().ore_due > 0);
+    return fire || ore;
 }
 
 // Idle caravans are sent out, one kind of goods each while there are places to fetch them: Athenian Grain, Theban timber,

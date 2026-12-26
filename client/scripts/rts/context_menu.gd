@@ -244,10 +244,8 @@ func _forge_note() -> String:
 	if left > 0:
 		text += "The sacred fire burns for %d:%02d more" % [left / 60, left % 60]
 		text += ", this ore %d%% smelted." % int(e.progress) if ore > 0 else ": nothing stored to smelt."
-	elif int(me.get("fire_road", 0)) > 0:
-		text += "Corinth's chariot is bringing the sacred fire."
-	elif int(me.get("fire_due", 0)) > 0 or int(me.get("fire_dock", 0)) > 0:
-		text += "Corinth has bought the sacred fire; it is not on its way here yet."
+	elif view.hud.fire_where(me) != "":
+		text += view.hud.fire_where(me)
 	else:
 		text += "No fire: Q asks Corinth for it. Right click here with a Trader: they fetch each ore from your mines."
 	if ore > 0 and view.job_hands(id) == 0:
