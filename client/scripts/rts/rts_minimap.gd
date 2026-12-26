@@ -176,6 +176,13 @@ func _draw() -> void:
 	for gpos in view.minimap_gates():  # the Labyrinth gates: a red door always on the map
 		draw_rect(Rect2(_to_px(gpos) - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
 		draw_rect(Rect2(_to_px(gpos) - Vector2(4, 4), Vector2(8, 8)), Color(1, 0.9, 0.8), false, 1.0)
+	for c in view.minimap_camp():  # the Spartan's camp, fog or not: a red tent with his lambda
+		var at := _to_px(c)
+		var tent := PackedVector2Array([at + Vector2(0, -9), at + Vector2(8, 6), at + Vector2(-8, 6)])
+		draw_colored_polygon(tent, Color(0.75, 0.1, 0.13))
+		tent.append(tent[0])
+		draw_polyline(tent, Color.WHITE, 1.4)
+		draw_polyline(PackedVector2Array([at + Vector2(-3, 4), at + Vector2(0, -3), at + Vector2(3, 4)]), Color.WHITE, 1.6)
 	for s in view.minimap_stars():  # the Argo's star, fog or not
 		var p := _to_px(s)
 		draw_line(p + Vector2(-5, 0), p + Vector2(5, 0), Color(1.0, 0.85, 0.3), 2.0)

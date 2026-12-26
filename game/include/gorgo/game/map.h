@@ -120,7 +120,7 @@ public:
     const std::vector<Block>& fixed_blocks() const { return fixed_blocks_; }  // the map's own, which never come down
     // Adds the boxes of a building (or, kind 0, a mine) standing at `pos`. Tooth fields and wheat fields are walked
     // over and add none, except Athens' tooth field, which is a market stall. Kinds 20 and up are the fixtures below.
-    static constexpr int kShrine = 20, kTradePost = 21, kWatchFire = 22, kRiddleStone = 23, kExchange = 24, kMazeGate = 25, kWolfDen = 26, kFair = 27;
+    static constexpr int kShrine = 20, kTradePost = 21, kWatchFire = 22, kRiddleStone = 23, kExchange = 24, kMazeGate = 25, kWolfDen = 26, kFair = 27, kSpartanCamp = 28;
     static void add_building_blocks(std::vector<Block>& out, int kind, bool athens, Vec2 pos);
     // Pushes a circle of `radius` at `p` out of any solid or block it overlaps.
     Vec2 push_out(Vec2 p, float radius) const;
@@ -198,8 +198,9 @@ private:
     std::vector<std::vector<uint32_t>> blocks_near_;  // per tile: the blocks a walker there might touch
     std::vector<size_t> blocks_tiles_;                // the tiles with any
     void index_blocks();
-    std::vector<Block> fixed_blocks_;  // the port's warehouse, shacks and cargo
+    std::vector<Block> fixed_blocks_;  // the port and the Spartan's camp
     void add_port_blocks();            // if the port stands on the water
+    void add_camp_blocks();
     bool crosses_block(Vec2 a, Vec2 b, float radius) const;
     size_t solid_count_ = 0;
     std::array<bool, 256> in_legend_{};

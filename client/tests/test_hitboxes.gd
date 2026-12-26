@@ -49,6 +49,8 @@ func _initialize() -> void:
 		23: ["riddle stone", Models.built("objective_stone")], 24: ["exchange", town], 25: ["gate", Models.instance("labyrinth_gate_bronze")]}
 	for kind in fixtures:
 		_compare(fixtures[kind][0], fixtures[kind][1], 1.0, parts.get([kind, 0], []), Footprint.HIGH)
+	var camp: Node3D = load("res://scripts/spartan_camp.gd").build(Vector2.ZERO, false)
+	_compare("Spartan camp", camp, 1.0, parts.get([28, 0], []), Footprint.HIGH)
 	print("hitboxes: %d failed" % fails)
 	quit(1 if fails > 0 else 0)
 
