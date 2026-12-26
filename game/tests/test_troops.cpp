@@ -1,4 +1,4 @@
-// New Theban troops (slinger, drummer) and the Spartan's war cry.
+// New Theban troops (slinger, drummer).
 #include <cmath>
 #include <memory>
 
@@ -100,27 +100,6 @@ TEST(troops_drummers_stack_less_and_less_with_no_ceiling) {
         CHECK(std::fabs(r.sim.drum_strength_for_tests(runner) - want[n]) < 0.01f);
     }
 }
-
-TEST(spartan_war_cry_roots_nearby_units_and_then_rests) {
-    Rig r;
-    const Vec2 spot = r.mid();
-    CHECK(r.sim.teleport_hero(r.hero, spot));
-    const uint32_t near = r.sim.spawn_unit(r.th, UnitKind::Runner, spot + Vec2{8.0f, 0});
-    const uint32_t far = r.sim.spawn_unit(r.th, UnitKind::Runner, spot + Vec2{60.0f, 0});
-    HeroInput in;
-    in.buttons = kBtnCry;
-    r.sim.set_hero_input(r.sp, in);
-    run(r.sim, 0.1);
-    CHECK(r.sim.units().at(near).stun > 0);
-    CHECK(r.sim.units().at(far).stun == 0);
-    CHECK(r.sim.heroes().at(r.hero).cry_cd > 0);
-    // Held down it does not repeat while resting.
-    const float cd = r.sim.heroes().at(r.hero).cry_cd;
-    run(r.sim, 1.0);
-    CHECK(r.sim.heroes().at(r.hero).cry_cd < cd);
-    CHECK(r.sim.heroes().at(r.hero).cry_cd > cd - 2.0f);
-}
-
 
 TEST(troops_an_army_ordered_at_once_has_its_routes_within_a_few_ticks) {
     std::string err;

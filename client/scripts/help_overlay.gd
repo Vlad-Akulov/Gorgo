@@ -18,7 +18,6 @@ const SPARTA := {
 		["R (hold)", "Apollo's golden arrow: to your waiting Standard or where a pact or event sends you, else a trade post"],
 		["E", "Plant the Standard you carry. Order one at the shop, fetch it at the dock; three up and only you score"],
 		["F", "Go in or out of the Labyrinth at a gate"],
-		["Q", "War cry: stuns enemy units near you (above ground)"],
 		["T", "Trade: at the Exchange sell, buy upgrades (or the number on the tile) and weapons with the mouse; posts, the dock and Traders buy goods"],
 		["1-4 while fallen", "Stand up: home, port, Exchange, map edge"],
 		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],

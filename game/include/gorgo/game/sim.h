@@ -537,7 +537,6 @@ private:
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
     void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w = {});
-    void war_cry(Hero& h);
     float walk_speed(const Unit& u) const;
     int pelts_taken(const Player& seller, const Player& city) const;
     int bars_taken(const Player& seller, const Player& city, double already_spent) const;
@@ -587,7 +586,7 @@ private:
     CommandResult poach_guard(uint8_t player_index, uint32_t unit);
     int hired_alive(uint8_t player_index) const;
     CommandResult disband_command(uint8_t player, const Command& c);
-    void end_doctrine(Player& p, bool broken);
+    void end_doctrine(Player& p);
     float intel_[3] = {0, 0, 0};   // recent: hero damage dealt to units, Standards held (instant), mine raids
     // ---- Athens (athens.h, game/src/athens.cpp)
     void tick_athens(float dt);

@@ -44,9 +44,7 @@ var _shop_t := Vector3.ZERO
 var _shop_dist := 1e9
 var _money: Label
 var _weapon: Label
-var _abilities: Label
 
-const CRY_COOLDOWN := 25.0     # seconds, game/include/gorgo/game/sim.h AbilityConfig
 var _sale_at := -10000  # when the passing note below was set (ms)
 var _sale_note := ""
 var _bars := 0  # adamantium in hand, to notice the moment one is won
@@ -96,16 +94,6 @@ func _ready() -> void:
 		_hint_at.clear())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_abilities = Label.new()
-	_abilities.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)  # with the health and Standards below them, at any height
-	_abilities.offset_left = 24
-	_abilities.offset_top = -160
-	_abilities.add_theme_font_size_override("font_size", 17)
-	_abilities.add_theme_color_override("font_color", Color(0.95, 0.95, 1.0))
-	_abilities.add_theme_color_override("font_outline_color", Color.BLACK)
-	_abilities.add_theme_constant_override("outline_size", 5)
-	_abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_abilities)
 	_money = money_label  # the standard top bar's purse (made by the view)
 
 	_weapon = Label.new()
@@ -180,9 +168,6 @@ func _process(dt: float) -> void:
 		queue_redraw()
 		return
 	var hp := Vector2(float(hero[1]), float(hero[2]))
-	if hero.size() > 12:  # [..., reserved]: the war cry's cooldown in the high nibble (15 = just used)
-		var cry := (int(hero[12]) >> 4) & 15
-		_abilities.text = "Q  War cry  %s" % ("ready" if cry == 0 else "%d s" % ceili(cry / 15.0 * CRY_COOLDOWN))
 	var dead := (int(hero[7]) & 8) != 0 or int(hero[6]) <= 0
 	if dead:
 		_prompt.text = _spawn_menu(int(me.get("spawn_danger", 0)))  # under the large countdown

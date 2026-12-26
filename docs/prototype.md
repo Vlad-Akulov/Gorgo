@@ -331,10 +331,10 @@ Compact village: Theban-side mines are pulled to within 26 m of the Theban start
 ## Unit animation, Spartan actions and new Theban troops
 
 - **Animation:** `client/scripts/unit_motion.gd` drives `UnitAnim` (procedural, from `assets/behavior/units.json`) for every Theban unit in both the Spartan and the Theban view: walk (chase when fast) from how the unit moves, an attack swing while it stands in range with an attack order, a stagger when it loses health, and a death fall (kept 1.8 s) when it vanishes right after being hurt. Units that just leave view pop out as before.
-- **Spartan actions** (`AbilityConfig`, guesses): **Q war cry**: Theban units within 14 m are rooted for 2.5 s (no moving, no attacking), 25 s cooldown, event `war_cry` draws a gold shockwave. It is server-side only (no prediction change), button 32 of the input byte; its cooldown rides in the high nibble of the hero row's last element (15 = just used). The Spartan HUD shows it bottom left. **Shield bash** (2.5 s): an aspis above the controls line refills as the predicted hero's bash cooldown runs out and lights when it is ready (`client/scripts/fps/bash_cooldown.gd`). 
+- **Spartan actions**: **Shield bash** (2.5 s): an aspis above the controls line refills as the predicted hero's bash cooldown runs out and lights when it is ready (`client/scripts/fps/bash_cooldown.gd`). 
 - **New Theban troops** (guesses, unlocked when the build-up ends, season 3; the bot mixes them in): **Slinger** (kind 5, theban_bone_slinger): 30 hp, 7.5 m/s, 11 damage every 1.6 s from 15 m with a clear line (a sling stone tracer), 40 Bronze. **Drummer** (kind 6, theban_war_drum_carrier): 80 hp, 5 m/s, never attacks; friendly units within 12 m move 20% faster and hit 25% harder; 70 Bronze. Keys 5 and 6 in the Theban view; buttons grey out with the reason while locked.
 - **Fixed on the way:** the client masked input buttons to 5 bits and the server's decoder kept only the first five, so new buttons never arrived.
-- Live check: `client/tests/e2e_troops.gd` (real server and bridge): the war cry cooldown replicates and units show at least two animation states.
+- Live check: `client/tests/e2e_troops.gd` (real server and bridge): units show at least two animation states.
 
 ## Weapons and projectiles (Spartan combat rework)
 

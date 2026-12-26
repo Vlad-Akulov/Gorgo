@@ -40,7 +40,7 @@ struct Unit {
     float spurn = 0;           // seconds left ignoring monsters, after giving up on one
     float cooldown = 0;
     float hurt = 0;
-    float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
+    float stun = 0;            // seconds left stunned: no moving, no attacking
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
     bool sick = false;         // Apollo's plague
     bool giant = false;        // one of Corinth's Cyclopes
@@ -129,7 +129,6 @@ struct Hero {
     int deaths = 0;    // this match, for the diminishing reward
     float relic_acc = 0;  // the relic's healing not yet given
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
-    float cry_cd = 0;  // the war cry's cooldown, seconds
     uint8_t weapon = 0;               // in hand: 0 = javelin, else the WeaponBase of a bought weapon (Player::arsenal)
     bool next_weapon_was_down = false;
     bool bash_held = false;  // see HeroBody

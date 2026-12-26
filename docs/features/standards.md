@@ -13,6 +13,9 @@
 | a trade post (15 m) | takes a toll of every Trader passing (1 silver from its owner, 5 Drachma to him), Corinth's too |
 | a town (30 m) | takes tribute: 3 Drachma with each Kleos, and 1 silver from the city every 20 s |
 
+On the Spartan's screen a banner icon beside the shield bash shows the stage (at the shop, on its way, at the dock, in
+hand, fallen), and its three pips the Standards standing (`client/scripts/fps/standard_icon.gd`).
+
 It cannot be struck down. Any foe's fighter **holding its ground** (8 m) for 6 s takes it, for 10 Kleos, as long as the
 Spartan is not there too. Its health bar shows how far that has got. Sappers take it faster. Everyone is told where
 planted Standards stand; one on his back is sent only to those who can see him.

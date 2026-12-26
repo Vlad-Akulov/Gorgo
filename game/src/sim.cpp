@@ -922,9 +922,6 @@ void Sim::tick_hero(Hero& h, float dt) {
     h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
     h.plant_cd = std::max(0.0f, h.plant_cd - dt);
 
-    if (stillness_left_ <= 0 || gods_spare(h.owner)) {  // the Gods' stillness: nothing recharges
-        h.cry_cd = std::max(0.0f, h.cry_cd - dt);
-    }
     const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
     if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
     h.next_weapon_was_down = next_down;
@@ -932,7 +929,6 @@ void Sim::tick_hero(Hero& h, float dt) {
     if (!tick_bow(h, (in.buttons & kBtnFire) != 0, dt) && (in.buttons & kBtnFire) && h.javelin_cd <= 0 && !h.guarding) {  // no throwing from behind the shield
         use_weapon(h);
     }
-    if ((in.buttons & kBtnCry) && h.cry_cd <= 0 && !in_maze(h.pos)) war_cry(h);
     if (bash) bash_hit(h);
     const bool plant_down = (in.buttons & kBtnPlant) != 0;
     if (plant_down && !h.plant_was_down && !in_maze(h.pos)) plant_standard(h);

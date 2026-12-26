@@ -85,20 +85,6 @@ TEST(relations_a_stance_is_a_command_and_closes_trade_either_way) {
     CHECK(!f.sim.trade_open(Faction::Athens, Faction::Thebes));
 }
 
-TEST(relations_the_war_cry_passes_a_friend_by) {
-    Field f;
-    const Vec2 hero = f.sim.heroes().begin()->second.pos;
-    const uint32_t a = f.sim.spawn_unit(f.th, UnitKind::Runner, hero + Vec2{3.0f, 0.0f}), b = f.sim.spawn_unit(f.at, UnitKind::Hoplite, hero + Vec2{0.0f, 3.0f});
-    CHECK(f.sim.set_stance(f.sp, Faction::Thebes, Stance::Friendly) == CommandResult::Ok);
-    HeroInput in;
-    in.buttons = kBtnCry;
-    in.seq = 1;
-    f.sim.set_hero_input(f.sp, in);
-    f.run(0.1);
-    CHECK(f.sim.units().at(a).stun <= 0);
-    CHECK(f.sim.units().at(b).stun > 0);
-}
-
 TEST(relations_the_gods_curses_pass_their_friends_by) {
     Field f;
     const uint8_t gods = f.sim.add_player(Faction::Gods, "g", false);

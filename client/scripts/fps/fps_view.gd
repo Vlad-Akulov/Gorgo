@@ -31,7 +31,6 @@ const BTN_FIRE := 1
 const BTN_JUMP := 2
 const BTN_BASH := 4
 const BTN_PLANT := 8
-const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
 const FLAG_STRIKE := 0x08  # schema.h kFlagStrike (units)
 const FLAG_WINDUP := 0x80  # schema.h kFlagWindup
 const FLAG_CHILLED := 16   # units only: the same bits mean other things on the Spartan and on buildings
@@ -103,6 +102,7 @@ var _vm_airborne := false
 var _vm_dead := false
 var _vm_bash_prev := false
 var _bash_icon: BashCooldown
+var _standard_icon: StandardIcon
 var _bash_cd := 0.0            # the predicted bash cooldown last seen, to tell when a bash really started
 var _dashing := false
 var _chill_mat: StandardMaterial3D
@@ -137,7 +137,6 @@ var _fell_below := false        # died in the Labyrinth, where it costs more
 var _cd_bar: ProgressBar
 var _score_label: Label
 var _clock_label: Label
-var _standards_label: Label
 var _center_label: Label
 var _status_label: Label
 var _steer_note: Label  # how to look when the mouse is not locked
@@ -637,6 +636,8 @@ func _build_hud() -> void:
 
 	_bash_icon = BashCooldown.new()
 	root.add_child(_bash_icon)
+	_standard_icon = StandardIcon.new()
+	root.add_child(_standard_icon)
 
 	# bottom left: health
 	var bl := Control.new()
@@ -656,12 +657,6 @@ func _build_hud() -> void:
 	_hp_label.position = Vector2(30, -54)
 	_hp_label.add_theme_font_size_override("font_size", 16)
 	bl.add_child(_hp_label)
-	_standards_label = Label.new()
-	_standards_label.position = Vector2(24, -90)
-	_standards_label.add_theme_font_size_override("font_size", 18)
-	_standards_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_standards_label.add_theme_constant_override("outline_size", 5)
-	bl.add_child(_standards_label)
 
 	# top bar (the standard layout shared with the strategy views): purse, score, clock
 	_score_label = Label.new()
@@ -841,7 +836,6 @@ func _read_input() -> Dictionary:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_key_pressed(KEY_SHIFT): b |= BTN_BASH
 		if Input.is_key_pressed(KEY_E): b |= BTN_PLANT
 		if Input.is_key_pressed(KEY_F): b |= BTN_USE
-		if Input.is_key_pressed(KEY_Q): b |= BTN_CRY
 		if Input.is_key_pressed(KEY_TAB): b |= BTN_NEXT
 	if _pig:
 		b &= BTN_JUMP  # as the server has it, so that the prediction agrees
@@ -1519,7 +1513,7 @@ func _update_hud(mine: Array) -> void:
 	var left := int(mt.get("left", 0))
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
 	var banners := int(me.get("standards", 0))  # bits 0-1 planted, bits 2-4 where the next one is (sim.h Banner)
-	_standards_label.text = "Standards  %d / 3%s" % [banners & 3, ["" if banners & 3 == 3 else "  (order at the shop)", "  (one is on its way)", "  (one waits at the dock)", "  (one in hand: E plants)", "  (one lies where you fell)"][(banners >> 2) & 7]]
+	_standard_icon.show_state(banners & 3, (banners >> 2) & 7)
 	_doctrine_label.text = doctrine_warning(int(mt.get("doctrine", 0)))
 	var hp := 0
 	var flags := 0
@@ -1577,10 +1571,6 @@ func _update_hud(mine: Array) -> void:
 func _on_event(ev: Dictionary) -> void:
 	var t := _event_type(ev.get("type", -1))
 	var pos := Vector3(float(ev.get("x", 0)), 1.0, float(ev.get("y", 0)))
-	if str(ev.get("type", "")) == "war_cry":  # a Spartan roared: a gold shockwave
-		_ring(pos)
-		_flash(pos + Vector3(0, 1.0, 0), 9.0, Color(1.0, 0.8, 0.3), 0.45)
-		return
 	var etype := str(ev.get("type", ""))
 	if etype == "objective_done" and int(ev.get("a", 0)) == MINOTAUR_EVENT_ID:
 		_minotaur_falls()
@@ -2099,4 +2089,4 @@ static func doctrine_warning(id: int) -> String:
 		"Thebes loose the Hounds: they move 30% faster.", "Thebes offer the First Fruits: the Gods' curse is off them.", "Thebes use Smugglers: Corinth cannot squeeze them."]
 	if id < 1 or id >= WHAT.size():
 		return ""
-	return WHAT[id] + ("\nBreak it: war cry (Q) among 3 or more of them." if id <= 3 else "")
+	return WHAT[id]

@@ -24,9 +24,7 @@ When the hero leaves Theban sight, a red ring marks where he was last seen, with
 
 ## Answering a doctrine
 
-The Spartan is told which doctrine is up (top right, from `MatchState`). A war cry that catches 3 or more Theban units
-breaks a Phalanx, Sappers or Hounds: the Arms are lost and the scholars rest as usual. First Fruits and Smugglers are not on
-the field and cannot be broken. The Spartan bot cries in any crowd of 3, so it does this without being told.
+The Spartan is told which doctrine is up (top right, from `MatchState`). There is no way to break one early.
 
 ## What the player sees
 

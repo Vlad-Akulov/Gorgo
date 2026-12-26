@@ -1097,7 +1097,7 @@ func _test_sparta() -> void:
 	await _relations(view._relations, 2)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var moves := {KEY_W: ["my", 127], KEY_S: ["my", -127], KEY_D: ["mx", 127], KEY_A: ["mx", -127]}
-	var bits := {KEY_SPACE: view.BTN_JUMP, KEY_SHIFT: view.BTN_BASH, KEY_E: view.BTN_PLANT, KEY_F: view.BTN_USE, KEY_Q: view.BTN_CRY,
+	var bits := {KEY_SPACE: view.BTN_JUMP, KEY_SHIFT: view.BTN_BASH, KEY_E: view.BTN_PLANT, KEY_F: view.BTN_USE, 
 		KEY_TAB: view.BTN_NEXT}
 	for code in moves:
 		hold(code, true)
