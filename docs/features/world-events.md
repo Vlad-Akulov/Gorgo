@@ -1,6 +1,6 @@
 # World events
 
-Neutral happenings on the map that every seat can react to. Each match draws its own deck of 3 to 10 different events from the 16 below, in its own order (none before 50 s, one at a time, about one every 110 s). A long match goes round its deck again; in a short one the longer events are cut to fit.
+Neutral happenings on the map that every seat can react to. Each match shuffles all the events below into its own order (none before 50 s, one at a time, about one every 110 s). A kind comes once; only a very long match goes round again, and never to a third time. In a short one the longer events are cut to fit.
 
 Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 
@@ -10,7 +10,7 @@ Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 | Selene's Moonstone | 60 s | Marked spot: whoever claims it takes a bar of adamantium, with pay and Kleos | Spartan hero (30 Drachma, 2 Kleos) a city with 3+ units there while the other has fewer, or Corinth with 2+ and no city holding it (silver, 1 Kleos) |
 | Festival | 50 s | Shrine payouts doubled | Shrine holders, Merchants |
 | Poseidon's Storm | 40 s | Docks closed: traders wait, Spartan dock sale refused | Merchants, Spartan |
-| Zeus' Downpour | 40 s | Troops and beasts walk at 60%, the Spartan at full speed | Cities pull back, Spartan raids |
+| Zeus' Downpour | 40 s | Troops and beasts walk at 80%, the Spartan at full speed | Cities pull back, Spartan raids |
 | Hermes' Fair | 45 s | Sales at the port pay double | Traders, Spartan ambushes |
 | Hecate's Blood Moon | 50 s | Beasts bite 50% harder and pay double bounty | Spartan, anyone on the roads |
 | The Hecatomb | 40 s | God powers cost half (only drawn when the Gods are played) | Gods |
@@ -20,7 +20,7 @@ Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 | Hades' Restless Dead | 12 s warning, 60 s | The fallen rise as shades and hunt the living (disasters.md) | Everyone |
 | Dionysus' Revel | 10 s warning, 45 s | Drunk units drift and punch their neighbours (disasters.md) | Everyone |
 | Prometheus' Fire | 10 s warning, 60 s | The woods burn and stay burnt (disasters.md) | Everyone |
-| Boreas' Winter | 12 s warning, 60 s | Whoever is away from a building or a shrine freezes (disasters.md) | Everyone |
+| Boreas' Winter | 12 s warning, 60 s | Whoever stands still away from a building or a shrine freezes (disasters.md) | Everyone |
 | Poseidon's Tremors | 36 s | Three earthquakes at mines, shrines or the port, each marked on the ground 6 s ahead | Everyone |
 
 Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = event kind, `reserved[1]` = seconds left). Bridge event `world_event` (value 1 began, 2 ended, 3 claimed). Client: `WorldEventsHud` banner and announcement, Spartan HUD marker, `event_horn` sound. Every event with a place stands in the world as itself, in every view (`client/scripts/site_props.gd`: wolf den, star in its crater, storm cloud or fair stalls over the port) and as a pulsing star on the minimap. None of it is solid.

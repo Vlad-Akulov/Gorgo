@@ -73,7 +73,7 @@ static func statuses(w: Dictionary, faction: int, player: int) -> Array:
 		if (int(hero[7]) & Gorgon.HERO_STONE) != 0:
 			add.call("stone", "plates", "Turned to stone", "You cannot move or act until it wears off.")
 		if (int(hero[7]) & Gorgon.HERO_FREEZING) != 0:
-			add.call("cold", "storm", "Freezing", "You are slowed and losing health. Get to a building or a shrine.")
+			add.call("cold", "storm", "Freezing", "You are losing health. Keep moving, or get to a building or a shrine.")
 		if (int(hero[12]) & Gorgon.HERO_SICK) != 0:
 			add.call("plague", "health", "Apollo's plague", "You are losing health. Another faction's building cures you, if they hold you a friend.")
 		if burning:
@@ -96,7 +96,7 @@ static func statuses(w: Dictionary, faction: int, player: int) -> Array:
 	if events.has(18) and events[18] <= 45 and not sparta:
 		add.call("revel", "swords", "Dionysus' Revel", "Your people stagger and hit whoever is beside them.", events[18])
 	if events.has(20) and events[20] <= 60 and not sparta:
-		add.call("cold", "storm", "Boreas' Winter", "Whoever is away from a building or a shrine freezes.", events[20])
+		add.call("cold", "storm", "Boreas' Winter", "Standing still away from a building or a shrine freezes you.", events[20])
 	if events.has(22) and events[22] <= 60:
 		add.call("truce", "temple", "The Olympic truce", "Strike nobody first, or pay for the broken oath. " + ("What you sell at the port and the posts pays double." if sparta else "Sales pay double."), events[22])
 	return out

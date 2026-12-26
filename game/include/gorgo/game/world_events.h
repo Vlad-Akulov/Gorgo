@@ -1,5 +1,5 @@
-// World events: neutral happenings the map throws at everybody. Each match draws its own deck of 3 to 10 of them, in its
-// own order, and spreads them over the match. Each is announced to every seat (a banner with a countdown, a marker where
+// World events: neutral happenings the map throws at everybody. Each match shuffles all of them into its own order and
+// spreads them over the match; a kind comes once, twice at the very most. Each is announced to every seat (a banner with a countdown, a marker where
 // it is) so every player can react. Every number is a guess for the playtest to move.
 #pragma once
 
@@ -28,7 +28,7 @@ enum class WorldEventKind : uint8_t {
     RestlessDead = 17,   // everyone who has died in the match stands up where they fell and hunts the living
     DionysusRevel = 18,  // drunk: everyone staggers and swings at whoever is beside them, friend or foe
     Wildfire = 19,       // the forests burn: the fire spreads, and what burns is bare ground for the rest of the match
-    BoreasWinter = 20,   // a killing cold: whoever is away from buildings, shrines and hearths freezes
+    BoreasWinter = 20,   // a bitter cold: whoever stands still away from buildings, shrines and hearths freezes
     ApolloPlague = 21,   // a sickness that only another faction's hearth cures, and only if they hold you a friend
     OlympicTruce = 22,   // weapons hang and trade pays double: break the oath at a price
 };
@@ -42,8 +42,9 @@ inline bool world_event_retired(WorldEventKind k) { return int(k) == 4 || int(k)
 struct WorldEventConfig {
     bool enabled = true;
     float first_s = 50.0f;        // the earliest start of the first one
-    int count_min = 3;            // how many a match draws (each a different kind)
-    int count_max = 10;
+    int count_min = 99;           // how many kinds a match draws into its deck: all there are, unless a test wants fewer
+    int count_max = 99;
+    int max_each = 2;             // no kind comes more often than this in one match
     float spacing_s = 110.0f;     // about how often one starts: a long match goes round its deck again
     bool take_turns = false;      // world events and the nations' pacts alternate, one nation a turn (the server sets it);
                                   // off, the oracle offers each seat pacts on its own clock
@@ -115,7 +116,7 @@ struct WorldEventConfig {
     int festival_pct = 200;       // shrine pay
     float storm_s = 40.0f;
     float downpour_s = 40.0f;
-    int downpour_pct = 60;        // walking speed of troops and beasts
+    int downpour_pct = 80;        // walking speed of troops and beasts
     float market_s = 45.0f;
     int market_pct = 200;         // what a sale at the port pays
     float moon_s = 50.0f;
@@ -157,7 +158,7 @@ struct WorldEventConfig {
     int monopoly_pct = 50;         // ...and then every sale a city makes pays Corinth this much of it too
     int blood_s = 10;              // Sparta: seconds he stands at the far shrine; half his health for twice the javelin
     float work_reach = 8.0f;       // how near the site counts
-    int feast_share = 3;           // they finish off at most one in this many of a seat's people, so nobody is wiped out
+    int feast_share = 5;           // they finish off at most one in this many of a seat's people, so nobody is wiped out
     float feast_from_m = 20.0f;    // how far off they appear
 };
 

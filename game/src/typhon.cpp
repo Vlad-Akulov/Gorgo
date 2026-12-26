@@ -99,7 +99,7 @@ void Sim::tick_brood(float dt) {
         }
         // One bite, and it is spent.
         if (const auto h = heroes_.find(b.prey); h != heroes_.end()) damage_hero(h->second, g.brood_hero_damage, 100, true, 255);
-        else if (const auto u = units_.find(b.prey); u != units_.end()) damage_unit(u->second, g.brood_unit_damage, 255);
+        else if (const auto u = units_.find(b.prey); u != units_.end()) harm_unit(u->second, g.brood_unit_damage);
         else continue;  // (a beast: they only crowd it)
         b.hp = 0;
     }

@@ -963,8 +963,8 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         may(true, Power::GiantHunt, hero_pos);
         may(true, Power::LameFoot);
         may(true, Power::MarketFever);
-        may(true, Power::Smite, ahead);
-        may(true, Power::Earthquake, ahead);
+        may(!sim.slowed(), Power::Smite, ahead);  // no bolt on someone who cannot get out from under it
+        may(!sim.slowed(), Power::Earthquake, ahead);
         may(true, Power::Summon, hero_pos + Vec2{18.0f, 0});
         may(true, Power::CastBelow, hero_pos);
         may(shrine_near, Power::SealShrines);
@@ -982,8 +982,8 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         may(best >= 4, Power::LameFoot);
         may(army, Power::GiantCrush, crowd);
         may(army, Power::GiantHunt, crowd);
-        may(army, Power::Smite, crowd);
-        may(army, Power::Earthquake, crowd);
+        may(army && !sim.slowed(), Power::Smite, crowd);
+        may(army && !sim.slowed(), Power::Earthquake, crowd);
         may(army, Power::Summon, crowd + Vec2{12.0f, 0});
         may(best >= 4, Power::CastBelow, crowd);
         may(army && clock_ >= next_reshape_, Power::River, crowd);

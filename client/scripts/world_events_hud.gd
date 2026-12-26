@@ -36,7 +36,7 @@ const WHAT := {
 	17: "In twelve seconds the dead rise where they fell and hunt the living for a minute.",
 	18: "In ten seconds everyone is drunk and swings at whoever stands beside them.",
 	19: "In ten seconds the woods catch fire. What burns stays bare.",
-	20: "In twelve seconds, whoever is away from a building or a shrine freezes.",
+	20: "In twelve seconds, whoever stands still away from a building or a shrine freezes. Keep moving.",
 	21: "A plague in ten seconds. Only a friend's building cures you (` sets friends).",
 	22: "In ten seconds, a minute's truce: sales pay double, and whoever strikes pays Kleos.",
 }
@@ -53,7 +53,7 @@ const TRUCE_KEPT_KLEOS := 15  # WorldEventConfig::truce_kept_kleos
 var _broke_truce := false
 var active := 0  # the kind of the event now running, 0 = none
 const SIDES := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
-const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The woods are burning: keep off the flames", 20: "The cold has come: stay by a building or a shrine", 21: "The sickness is here: seek a friend's hearth", 22: "The truce holds: weapons hang, and trade pays double"}
+const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The woods are burning: keep off the flames", 20: "The cold has come: keep moving, or stand by a building or a shrine", 21: "The sickness is here: seek a friend's hearth", 22: "The truce holds: weapons hang, and trade pays double"}
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: VBoxContainer
 var _fires: Label  # the standing line while all the watch-fires burn
