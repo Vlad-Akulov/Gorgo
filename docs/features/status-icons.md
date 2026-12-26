@@ -6,6 +6,7 @@ them all.
 
 Shown: the gods' curses (Lame Foot, Bad Harvest, Market Fever, Stillness; not for a side a god is sparing), stone,
 freezing, plague and fire on the Spartan, how many of a city's people are stone or sick, Circe's pigs, the Gorgon's
-gaze, Downpour, Poseidon's Storm, the Blood Moon, the revel, the winter, the Olympic truce, and a shrine's blessing.
+gaze, Downpour, Poseidon's Storm, the Blood Moon, the revel, the winter, the Olympic truce, a shrine's blessing, and the
+Palladium's boon (the Spartan's while he carries it, a city's once it is home).
 
 The purple ring on everyone's feet is Hephaestus' Lame Foot: units and the Spartan walk at about half pace for 8 s.
