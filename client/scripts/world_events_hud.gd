@@ -68,6 +68,8 @@ const TIPS := {
 	22: ["Sell while it pays double. A javelin now costs you Kleos, and frees every hand against you.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big.", "Run your chariots: everything pays double. An attack order breaks the oath.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big."],
 }
 
+const TRUCE_KEPT_KLEOS := 15  # WorldEventConfig::truce_kept_kleos
+var _broke_truce := false
 var active := 0  # the kind of the event now running, 0 = none
 const SIDES := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
 const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The woods are burning: keep off the flames", 20: "The cold has come: stay by a building or a shrine", 21: "The sickness is here: seek a friend's hearth", 22: "The truce holds: weapons hang, and trade pays double"}
@@ -100,7 +102,7 @@ var _trade_key := ""
 var _trade_sum := 0
 var _hydra_seen := 1  # 0 = it has been looked for and is not about; 1 = seen, or not looked yet
 var _hydra_tick := 0
-var _works := {}       # pact row id -> [state, faction, boon]: the other seats' great works, as last seen
+var _works := {}       # pact row id -> [state, ours, name]: every seat's tasks, as last seen
 var _works_tick := -1
 var _took_ms := -100000  # when "you took goods" was last said
 var _stretch := {}       # what has been said about the end coming: "clock", and each side close to the goal
@@ -241,10 +243,15 @@ func _on_event(ev: Variant) -> void:
 		2:
 			if kind == 14:
 				_say("The rivers have broken out: cross at the fords", COLORS[kind], URGENT)
+			elif kind == 22 and SIDES.has(int(Net.me_faction)):
+				_say("The truce is over: weapons are free again" + ("" if _broke_truce else ". You kept it: +%d Kleos" % TRUCE_KEPT_KLEOS), COLORS[kind], URGENT)
 		1:
+			_broke_truce = false
 			_ambience.opening(kind)
 		4:  # the oath of the truce is broken (`b`: by whom)
-			_say("%s broke the truce" % str(SIDES.get(int(ev.get("b", 0)), "")), Color(1.0, 0.35, 0.3), URGENT)
+			var breaker := int(ev.get("b", 0))
+			_broke_truce = _broke_truce or breaker == int(Net.me_faction)
+			_say("%s broke the truce" % ("You" if breaker == int(Net.me_faction) else str(SIDES.get(breaker, ""))), Color(1.0, 0.35, 0.3), URGENT)
 			Sfx.play("oathbreak", null, -1.0)
 		3 when kind == 15:
 			_say("You are a pig. RUN", COLORS[kind], URGENT)
@@ -255,7 +262,8 @@ func _on_event(ev: Variant) -> void:
 			_say(begun, COLORS[kind], URGENT)
 		3 when kind == 2:
 			var side := int(ev.get("b", 0))
-			_say("Selene's moonstone is taken by %s" % str(SIDES.get(side, "")), COLORS[kind], 1 if side == int(Net.me_faction) else 0)
+			var yours := side == int(Net.me_faction)
+			_say("Selene's moonstone is yours" if yours else "Selene's moonstone is taken by %s" % str(SIDES.get(side, "")), COLORS[kind], 1 if yours else 0)
 
 
 func _on_cue(ev: Dictionary) -> void:
@@ -272,6 +280,17 @@ func _on_cue(ev: Dictionary) -> void:
 		"hit":
 			if mine and value < 0:
 				_say("The Palladium protects Athens", gold)
+		"standard_lost":  # `b` whose it was, the value who took it
+			var by := str(SIDES.get(value, "someone"))
+			if mine:
+				_say("Your Standard was taken by %s" % by, red, URGENT)
+			elif f == value:
+				_say("You took the Spartan's Standard: +10 Kleos", gold, URGENT)
+			else:
+				_say("%s took one of the Spartan's Standards" % by, UiKit.MUTED)
+		"shop_looted":
+			if f == Net.FACTION_MERCHANTS:
+				_say("The Spartan robbed your till: the counter is shut for a while", red, URGENT)
 		"doctrine_result":
 			if mine and a == 6:
 				_say("The Megarian Decree has lapsed: %d chariot%s turned away" % [value, "" if value == 1 else "s"], gold, URGENT)
@@ -306,7 +325,7 @@ func _on_cue(ev: Dictionary) -> void:
 						against_me = true
 				2:
 					if f == Net.FACTION_SPARTA:
-						text += ": your Standards fall twice as fast"
+						text += ": your Standards fall more than twice as fast"
 						against_me = true
 				3:
 					if f == Net.FACTION_SPARTA:
@@ -431,6 +450,7 @@ func _on_cue(ev: Dictionary) -> void:
 					2: _say("Both cities signed: the pact's clock is running", gold)
 					3: _say("Pact met: +%d Kleos to Thebes and to Athens" % value, gold)
 					4, 5: _say("Pact missed. %s" % cost, red)
+					6: _say("The pact offer between the cities has lapsed", UiKit.MUTED)
 		"arms_policy":
 			if f == Net.FACTION_THEBES:
 				_say(["Athens sells you Arms at the fair price again: %d silver" % value, "Athens raises the price of Arms to %d silver: your doctrines cost more" % value][clampi(a, 0, 1)], gold if a == 0 else red, URGENT)
@@ -773,34 +793,48 @@ func _map_middle() -> Vector2:
 
 ## All of Thebes' watch-fires burning at once stops everyone else scoring, so every seat is told when it starts, where to
 ## go while it lasts, and when it ends.
-## The Spartan sees only his own pacts, so he is told when a city takes up a great work and when it gets it: some of
-## them are turned on him. (Boons number as PactBoon; the great works are 9 to 20.)
-const WORKS := {9: ["Hades' Commission", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"],
+## A seat is told how its own tasks end, and when another side takes up a great work and when it gets it: some of
+## them are turned on the rest. (Boons number as PactBoon; the great works are 9 to 20.)
+const WORKS := {9: ["Hades' Commission", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow the Spartan"],
 	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["Hephaestus' Cyclopes", "two Cyclopes now stand guard for them"],
+	13: ["Atlas' Bargain", "the Spartan's javelins hit twice as hard, at half the health"],
 	14: ["Athena's Long Walls", "a wall with four gates rises round their city"], 15: ["Thanatos in Chains", "their hired blades come back after they fall"],
+	16: ["Heracles' Nemean Hide", "arrows, stones, bolts and fire do the Spartan a third of the harm"],
+	17: ["Zeus' Javelins", "lightning bursts where the Spartan's javelins and arrows land, through any shield"],
 	18: ["Ares' Dragon Teeth", "every soldier they kill rises as a shade of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
 	20: ["Hermes' Monopoly", "every sale the cities make now pays them too"]}
+const SURE_BOLTS_SPARTA := "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"
 
 
 func _watch_works(w: Dictionary) -> void:
-	if int(Net.me_faction) != Net.FACTION_SPARTA or w.is_empty():
+	if w.is_empty() or Net.get_meta("argo", false):
 		return
 	var tick := int(w.get("tick", 0))
 	var first := _works_tick < 0 or tick < _works_tick  # just joined, or a new match: what is already there is not news
 	_works_tick = tick
 	if first:
 		_works.clear()
+	var live := {}
 	for o in w.get("objectives", []):
-		if int(o[1]) != 9 or int(o[2]) == Net.me_player:
+		if int(o[1]) != 9:
 			continue
 		var p := DealPopup.terms(o)
 		if p.is_empty():
 			continue
+		var id := int(o[0])
 		var boon := (int(round(float(o[3]) * 100.0)) >> 5) & 31
 		var state := int(o[5]) & 3
-		var was := int(_works.get(int(o[0]), -1))
-		_works[int(o[0])] = state
-		if first or state == was or state == 0 or not WORKS.has(boon):
+		var own := int(o[2]) == Net.me_player
+		var was := int((_works.get(id, [-1]) as Array)[0])
+		live[id] = true
+		_works[id] = [state, own, str(p.name)]
+		if first or state == was:
+			continue
+		if own:
+			if state == 2:
+				_say("Your task is done: %s is yours for the rest of the match" % p.name, Color(1.0, 0.85, 0.45), URGENT)
+			continue
+		if state == 0 or not WORKS.has(boon):
 			continue
 		var side := str(SIDES.get(int(p.seat), ""))
 		if state == 1:
@@ -808,7 +842,15 @@ func _watch_works(w: Dictionary) -> void:
 			_say("%s has taken up a great work: %s" % [side, WORKS[boon][0]], Color(1.0, 0.8, 0.35))
 		else:
 			Sfx.play("great_done", null, -1.0)
-			_say("%s has finished %s: %s" % [side, WORKS[boon][0], WORKS[boon][1]], Color(1.0, 0.45, 0.35), URGENT)
+			var effect: String = SURE_BOLTS_SPARTA if boon == 10 and int(Net.me_faction) == Net.FACTION_SPARTA else WORKS[boon][1]
+			_say("%s has finished %s: %s" % [side, WORKS[boon][0], effect], Color(1.0, 0.45, 0.35), URGENT)
+	for id in _works.keys():  # a task under way that is gone without being done: its time ran out
+		var seen: Array = _works[id]
+		if not live.has(id):
+			if seen[0] == 1 and seen[1] and int((Net.world.get("match", {}) as Dictionary).get("phase", 1)) != 2:
+				Sfx.play("loss", null, -3.0)
+				_say("Time is up: %s is lost" % seen[2], Color(1.0, 0.45, 0.35), URGENT)
+			_works.erase(id)
 
 
 func _watch_standards(objectives: Array) -> void:
@@ -865,6 +907,9 @@ func _watch_relic(objectives: Array) -> void:
 			_say("Someone is taking your Palladium: get a fighter to it", Color(1.0, 0.45, 0.35), URGENT)
 		return
 	Sfx.play("palladium", null, 0.0)
+	if state == Relic.LOOSE and was[1] == f and was[0] != Relic.LOOSE:
+		_say("You have lost the Palladium: it lies free", Color(1.0, 0.45, 0.35), URGENT)
+		return
 	var boon: String = Relic.BOONS.get(side, "")
 	var col := Color(0.55, 0.95, 1.0) if mine or state == Relic.LOOSE else Color(1.0, 0.55, 0.4)
 	match state:
