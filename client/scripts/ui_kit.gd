@@ -38,7 +38,7 @@ static var seat := 0
 
 # Seat ids are Net.FACTION_*; 3 is the Argo pocket, 5 is the merchants.
 const HINTS := {
-	1: "WASD move  ·  Mouse look  ·  Click throw  ·  Space jump  ·  RMB bash  ·  E standard  ·  Q cry  ·  R arrow  ·  Tab weapon  ·  T trade  ·  ` relations  ·  Esc help",
+	1: "E standard  ·  Q cry  ·  R arrow  ·  Tab weapon  ·  T trade  ·  Esc help",
 	2: "RMB move  ·  A attack-move  ·  E hold  ·  D defend  ·  S stop  ·  F all  ·  B field  ·  L library  ·  1-8 sow  ·  Arrows pan  ·  ` relations  ·  Esc help",
 	8: "RMB move  ·  A attack-move  ·  E hold  ·  D defend  ·  S stop  ·  B agora  ·  L library  ·  1-5 raise  ·  Arrows pan  ·  ` relations  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
