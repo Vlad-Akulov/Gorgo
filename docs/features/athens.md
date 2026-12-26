@@ -28,7 +28,7 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 - **Traders** (Agora, 25 Bronze) work by themselves when idle: load Grain at a Farm, carry it to a **Workshop** with room, else to
   the port, which pays 25% more to Athens than to anyone else.
 - **Workshops** (build N, 160 Bronze, up to 2) turn 2 Grain into 1 Arm in 7 s (hold 10 Arms, 8 Grain).
-- **Pikemen** (Workshop, 3 silver + 1 Arm; `Hoplite` in code): 60 hp, 4.5 m/s, 10 damage, long reach, no shield. **Slingers**, Workers and Traders come from the Agora.
+- **Pikemen** (Workshop, 3 silver + 1 Arm; `Hoplite` in code): 160 hp, 4.5 m/s, 10 damage, long reach, no shield. **Slingers**, Workers and Traders come from the Agora.
 - **Income**: 0.8 Bronze/s base, the port, and Thebes.
 
 The bottom panel names the next step of the loop until it has been taken: Workers on the Farm (or build one), a Trader
