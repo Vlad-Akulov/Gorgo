@@ -14,6 +14,10 @@ To try it, see [the playtest guide](../playtest-guide.md).
   nothing left standing.
 - **Gathering:** about 1 silver every 22 s per Worker at a mine, wood a little slower at a Sawmill. A third of the
   Theban Workers go to the wood on their own.
+- **Where to click:** send a Worker anywhere around a mine (8 m) or a Sawmill or Farm (7 m) and it works from that side;
+  there is no particular spot.
+- **After building:** a Worker that finishes a Sawmill or Farm works it. After anything else it goes on to an unfinished
+  building within 15 m, or waits. Jobs queued with Shift come first.
 - **A small city:** 40 people at most. Troops that cost adamantium get 6 places of their own above that, so a full city
   still has a use for a bar.
 - **The Spartan heals** 2 health a second once clear of a fight, so getting away is worth it.
