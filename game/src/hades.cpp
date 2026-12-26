@@ -89,7 +89,7 @@ bool Sim::use_hades(Hero& h) {
         const auto given = std::remove_if(shades_.begin(), shades_.end(), [&](const Shade& s) { return s.follows == h.id; });
         const int n = int(shades_.end() - given);
         shades_.erase(given, shades_.end());
-        if (n > 0) award_kleos(Faction::Sparta, n);
+        if (n > 0) award_kleos(Faction::Sparta, n, "Hades: dead led out");
         return true;
     }
     if (distance(h.pos, kArrive) > kReachM) return false;

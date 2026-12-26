@@ -50,7 +50,7 @@ CommandResult Sim::give_relic(uint8_t player, Faction to, bool present) {
     for (const Player& q : players_) {
         if (q.faction != to) continue;
         relic_.carrier = 0, relic_.shrine = q.index, relic_.pos = relic_shrine_of(q.index), relic_.taking = 0;
-        pay_spartan(player, config_.objectives.relic_drachma, config_.objectives.relic_kleos);
+        pay_spartan(player, config_.objectives.relic_drachma, config_.objectives.relic_kleos, "Palladium taken");
         emit({Event::Type::ObjectiveDone, relic_.id, player, shop_.pos, {}, config_.objectives.relic_drachma});
         return CommandResult::Ok;
     }

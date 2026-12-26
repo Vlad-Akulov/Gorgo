@@ -270,6 +270,7 @@ struct SimConfig {
     float maze_rest_s = 90.0f;  // after leaving the Labyrinth, a hero's gates stay barred this long (the Gods still cast down)
     float match_seconds = 600.0f;
     int kleos_goal = 180;
+    bool kleos_log = false;  // keep a row for every Kleos point (kleos_log.h)
     int start_bronze = 100;
     TradeConfig trade;
     SceneryConfig scenery;

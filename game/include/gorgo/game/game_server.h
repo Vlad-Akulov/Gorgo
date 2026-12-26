@@ -36,6 +36,7 @@ class MazeHost;
 struct GameServerConfig {
     SimConfig sim;
     std::string map_name = "proto0";
+    std::string kleos_log_dir;  // debug: write each match's Kleos record here (docs/features/kleos-log.md); "" = off
     bool fresh_maps = false;  // every match gets its own generated map (docs/features/fresh-maps.md)
     uint16_t max_clients = 16;  // the seats, spectators, and people still choosing one in the menu
     net::SipKey secret{};
@@ -99,6 +100,8 @@ public:
     // a moment so that it arrives, then close() drops them all. A crashed server does neither, and clients keep trying.
     void announce_closing();
     void close();
+    // The debug Kleos record of the current match, written once into config.kleos_log_dir ("" = off, or nothing to write).
+    void save_kleos_log_once();
 
     const Sim& sim() const { return *sim_; }
     Sim& sim_for_tests() { return *sim_; }
@@ -200,6 +203,7 @@ private:
     std::vector<Pending> pending_;
     std::vector<Event> tick_events_;
     double now_ = 0, tick_clock_ = -1, over_since_ = -1, empty_since_ = -1;
+    bool kleos_log_saved_ = false;
     uint64_t matches_started_ = 0;
     std::shared_ptr<PocketHost> pocket_;
     uint32_t pocket_ticks_ = 0;
