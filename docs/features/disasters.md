@@ -39,7 +39,7 @@ then carry on with their orders. A unit that was caught forgets where it was mar
 
 They are drawn as shades: see-through, pale and swaying (`client/scripts/shade.gd`, wire kind `kWireShade`).
 
-The match remembers where the last 40 units and Spartans fell. When this comes, bones show at those places (at least
+The match remembers where the last 40 units and Spartans fell. When this comes, shades lie at those places (at least
 16, made up near the living if too few have died) for 12 s, then they stand and hunt anyone for 60 s. They are slower
 than everything alive, have 45 health and pay no bounty. They take at most half of each side's units. All crumble when it ends. The numbers are unplayed guesses.
 
