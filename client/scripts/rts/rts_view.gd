@@ -79,6 +79,8 @@ var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, 
 var selected := {}      # unit id -> true
 var selected_field := 0
 const FIRE_CODE := 64  # weapons.h kFireCode
+const BOLT_CODE := 56  # weapons.h kBoltCode: a village tower's bolt
+const SURE_BOLT_CODE := 57  # weapons.h kSureBoltCode
 var _fireballs := {}  # projectile id -> the ball in the air
 var rallies := {}  # building id -> where we told its new units to gather
 var _rally_flag: Node3D
@@ -642,7 +644,13 @@ func _on_world(w) -> void:
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var precious := Models.precious(int(row[7]))
 		var order := int(row[7]) & 0x07  # 4: standing, but a Worker with a job or a Trader with a route
-		e["order"] = 0 if order == 4 else order
+		# One sent at something out of its reach has the attack order and strikes at nothing: only a unit that the
+		# server says is landing blows (schema.h kFlagAttacking) is seen to thrust.
+		if order == 3 and (int(row[6]) & 0x02) == 0:
+			order = 2
+			e["order"] = 2
+		else:
+			e["order"] = 0 if order == 4 else order
 		e["busy"] = order == 4
 		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, city)
 		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.ORDER_STONE) != 0)
@@ -1534,8 +1542,11 @@ func _on_event(ev) -> void:
 	var p := _event_xy(ev)
 	if t == "proj_launch":
 		_hero_throws(Vector2(p.x, p.z))
-		if int(ev.get("b", 0)) == FIRE_CODE:
+		var code := int(ev.get("b", 0))
+		if code == FIRE_CODE:
 			_fireball(ev)
+		elif code == BOLT_CODE or code == SURE_BOLT_CODE:
+			_bolt(ev, 6.0 if code == BOLT_CODE else 1.0)  # sim_tuning.h kTowerMuzzle, kBallistaMuzzle
 		return
 	if t == "proj_land":
 		if int(ev.get("b", 0)) == 8:
@@ -1544,6 +1555,8 @@ func _on_event(ev) -> void:
 		if not ball.is_empty():
 			_fireballs.erase(int(ev.get("a", 0)))
 			ball.node.queue_free()
+			if ball.has("bolt"):
+				return
 			_burst(p, Color(1.0, 0.45, 0.05), 1.6)  # the ground it burns (objectives.h kFireBurst)
 		return
 	if t == "mine_changed":
@@ -1635,6 +1648,24 @@ func _burst(pos: Vector3, color: Color, size: float) -> void:
 	t.tween_property(m, "albedo_color:a", 0.0, 0.35)
 	t.chain().tween_callback(mi.queue_free)
 
+## A tower's or ballista's bolt in flight: what hurts the Spartan from far off has to be seen leaving.
+func _bolt(ev: Dictionary, muzzle: float) -> void:
+	var at := _event_xy(ev)
+	var value := int(ev.get("value", 0))
+	var speed := float(value & 0xFFFF) / 10.0
+	var pitch := deg_to_rad(float((value >> 16) - 900) / 10.0)
+	var d := Vector2(float(ev.get("dx", 1.0)), float(ev.get("dy", 0.0)))
+	var mi := MeshInstance3D.new()
+	var shaft := BoxMesh.new()
+	shaft.size = Vector3(0.22, 0.22, 2.0)  # seen from far overhead
+	mi.mesh = shaft
+	mi.material_override = _mat(Color(0.95, 0.68, 0.25), 0.8)
+	mi.position = Vector3(at.x, _gy(at.x, at.z) + muzzle, at.z)
+	var v := Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
+	add_child(mi)
+	mi.look_at(mi.position + v)
+	_fireballs[int(ev.get("a", 0))] = {"node": mi, "v": v, "left": 2.0, "bolt": true, "g": 5.0}  # weapons.h kBolt
+
 ## The Hydra's fireball in flight, so that an army can see it coming (the Spartan's view draws its own).
 func _fireball(ev: Dictionary) -> void:
 	var at := _event_xy(ev)
@@ -1655,8 +1686,10 @@ func _fireball(ev: Dictionary) -> void:
 func _fly_fireballs(dt: float) -> void:
 	for id in _fireballs.keys():
 		var f: Dictionary = _fireballs[id]
-		f.v.y -= 2.0 * dt  # weapons.h kFireShot
+		f.v.y -= float(f.get("g", 2.0)) * dt  # weapons.h kFireShot
 		f.node.position += f.v * dt
+		if f.has("bolt"):
+			f.node.look_at(f.node.position + f.v)
 		f.left -= dt
 		if f.left <= 0:  # its landing went unheard
 			f.node.queue_free()
