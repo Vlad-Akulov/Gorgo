@@ -29,6 +29,13 @@ func _run() -> void:
 	# unit: [id, x, y, hp, heading, kind, flags, order, owner, sick, shade]
 	var units := {"units": [[1, 0, 0, 9, 0, 0, 0, 0x80, 1, 1, 0], [2, 0, 0, 9, 0, 0, 0, 0, 2, 0, 0]], "objectives": [[3, 12, 0, 0, 90, 15, 12], [4, 12, 0, 0, 50, 18, 30]]}
 	check(ids.call(units, 2, 1) == ["stone", "plague", "pig", "revel"], "a city's people, a pig spell and a revel: %s" % [ids.call(units, 2, 1)])
+	# the Palladium's row: [id, 2, x, y, taking, state, whose]
+	var carried := {"objectives": [[5, 2, 0, 0, 0, 1, 1]]}
+	check(ids.call(carried, 1, 0) == ["palladium"] and ids.call(carried, 2, 1) == [], "the Spartan carrying the Palladium has its effect")
+	var coming := {"objectives": [[5, 2, 0, 0, 0, 2, 2]]}
+	check(ids.call(coming, 2, 1) == [], "a soldier's side has no boon until it is home")
+	var home := {"objectives": [[5, 2, 0, 0, 0, 3, 8]]}
+	check(ids.call(home, 8, 2) == ["palladium"] and ids.call(home, 1, 0) == [], "the city that keeps it")
 	check(Icons.favour_status(2, 1, 10.0).body == "You mend.", "the Spartan has no people")
 	check(Icons.favour_status(2, 2, 10.0).body == "Your people mend.", "a city does")
 	print("status icons: %d failures" % failures)

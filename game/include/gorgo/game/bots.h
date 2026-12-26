@@ -184,6 +184,9 @@ private:
     void route_traders(Sim& sim, uint8_t player);  // give Traders their routes
     void rivalry(Sim& sim, uint8_t player);        // a city or Corinth turns on whichever of the other two runs away with the match
     void war_party(Sim& sim, uint8_t player);      // and goes for what earns it: its Traders, then mines, then buildings
+    void defend_port(Sim& sim, uint8_t player);   // Corinth: the blades go and clear a blockade off the port
+    std::set<uint32_t> port_party_;
+    double next_port_ = 0;
     double next_rivalry_ = 0, next_war_ = 0;
     Faction war_ = Faction::Spectator;             // whom it turned on (Spectator: nobody)
     std::set<uint32_t> fire_party_;  // sent to put a watch-fire out while all of them burn

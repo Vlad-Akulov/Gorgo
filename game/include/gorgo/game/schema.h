@@ -55,6 +55,8 @@ inline constexpr uint8_t kObjHydraHead = 27;
 // The Spartan's Standards: reserved[0] = 1 planted, else Banner (2 waiting at the dock, 3 carried, 4 fallen),
 // reserved[1] = the seat (a planted one: bits 0-3, and what it holds in bits 4-5, sim.h Claim), progress = percent taken.
 inline constexpr uint8_t kObjBanner = 33;
+// The port under blockade, or being taken: progress = percent taken, reserved[0] = the blockader's Faction, reserved[1] = 1 once it bites.
+inline constexpr uint8_t kObjBlockade = 41;
 // An old building (scenery.cpp): reserved[0] = SiteKind, reserved[1] = seconds of rest left, halved (0 = ready),
 // progress = the player watching from a tower, plus one (0 = none).
 inline constexpr uint8_t kObjScenery = 34;
@@ -82,7 +84,7 @@ inline constexpr uint8_t kObjTyphonRock = 37;  // where a mountain he throws wil
 inline constexpr uint8_t kTyphonStomp = 1, kTyphonBrood = 2, kTyphonRock = 3;
 inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
-inline constexpr uint8_t kObjSlowField = 41;  // an Athenian priest's slowing field: progress = time left percent, reserved[0] = radius in metres, reserved[1] = the seat
+inline constexpr uint8_t kObjSlowField = 42;  // an Athenian priest's slowing field: progress = time left percent, reserved[0] = radius in metres, reserved[1] = the seat
 inline constexpr uint8_t kObjBeacon = 6;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 

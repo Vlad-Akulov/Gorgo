@@ -181,9 +181,9 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
-## An Athenian priest's slowing field (kind 41): a violet haze lying on the ground, darker at its edge, with motes
+## An Athenian priest's slowing field (kind 42): a violet haze lying on the ground, darker at its edge, with motes
 ## turning slowly up out of it.
-const SLOW_KIND := 41
+const SLOW_KIND := 42
 const SLOW_COL := Color(0.62, 0.35, 0.95)  # as the Gods' Lame foot
 const SLOW_MOTES := 14
 var _slows := {}  # row id -> node

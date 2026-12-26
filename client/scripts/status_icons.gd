@@ -6,10 +6,17 @@ const IconButton := preload("res://scripts/ui/icon_button.gd")
 const Circe := preload("res://scripts/circe.gd")
 const Gorgon := preload("res://scripts/gorgon.gd")
 const Holy := preload("res://scripts/holy.gd")
+const Relic := preload("res://scripts/relic.gd")
 const WORLD_EVENT := 12  # schema.h kObjWorldEvent; [id, 12, x, y, progress, kind, seconds left]
 const FIRE := 30         # schema.h kObjFire: a tile alight
 const FAVOUR_S := 60.0   # TradeConfig::favour_s
 const ALL_GODS_S := 30.0  # TradeConfig::all_gods_s: the riddle's "every god at once"
+const PALLADIUM := {  # relic.gd BOONS, said to the side that has it
+	Relic.SPARTA: "While you carry it you heal 2 a second, once nothing has hurt you for 5 seconds. You drop it if you die.",
+	Relic.THEBES: "Every soldier you raise comes as two, while there is room (not Brutes or Ballistas).",
+	Relic.ATHENS: "None of your buildings or carts can be harmed.",
+	Relic.CORINTH: "Everything you earn by trade is doubled.",
+}
 const BAD := Color(1.0, 0.6, 0.55)
 const GOOD := Color(0.95, 0.85, 0.45)
 
@@ -47,6 +54,9 @@ static func statuses(w: Dictionary, faction: int, player: int) -> Array:
 			if int(h[9]) == player:
 				hero = h
 	for o in w.get("objectives", []):
+		# The Palladium's boon (relic.gd): the Spartan's while he carries it, a city's once it is home.
+		if int(o[1]) == Relic.KIND and int(o[6]) == faction and int(o[5]) == (Relic.HERO if sparta else Relic.HOME):
+			add.call("palladium", "palladium", "The Palladium", PALLADIUM[faction], 0.0, true)
 		if int(o[1]) == WORLD_EVENT:
 			events[int(o[5])] = int(o[6])
 		elif int(o[1]) == FIRE and not hero.is_empty() and absf(float(o[2]) - float(hero[1])) <= 4.0 and absf(float(o[3]) - float(hero[2])) <= 4.0:

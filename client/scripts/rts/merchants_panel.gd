@@ -223,6 +223,9 @@ func _process(dt: float) -> void:
 		var good: String = GROUPS[0] if bit == 3 else (GROUPS[1] if bit == 4 else (GROUPS[3] if bit == 5 else _weapon_name(bit)))
 		b.self_modulate = Color(2.0, 0.6, 0.5) if b.button_pressed else Color.WHITE  # (red while boycotted)
 		b.set_meta("card", {"title": good, "body": "Boycotted: you do not sell it." if b.button_pressed else "Click to boycott."})
+	var blockaded := false  # schema.h kObjBlockade: o[6] = 1 once it bites
+	for o in view._world.get("objectives", []) if view._world is Dictionary else []:
+		blockaded = blockaded or (int(o[1]) == 41 and o.size() > 6 and int(o[6]) == 1)
 	var ships := int(me.get("ships", 0))
 	var credit := silver < SHIP_COST and ships == 0  # never stuck: one ship may sail on credit
 	var no_ship := _why("Both ships are at sea." if ships >= 2 else "", 0 if credit else SHIP_COST, silver)
@@ -230,7 +233,7 @@ func _process(dt: float) -> void:
 	var pays := SHIP_PAY + load * SHIP_GOOD_PAY - (SHIP_COST if credit else 0)
 	var standing := (wh & STANDING_BIT) != 0
 	_note_row(ship_button, "Send a ship on credit (pays back %d+)" % pays if credit else "Send a ship (%d Silver, pays %d+)" % [SHIP_COST, pays],
-			"It takes %d of your warehouse's goods (%d Silver each, %d at most). Pays 2 more for each good the cities bring to port while it is out (up to 40). %d of 2 at sea. %s" % [load, SHIP_GOOD_PAY, SHIP_HOLD, ships, "Standing order ON: they sail by themselves (Shift+click or Shift+S stops it)." if standing else "Shift+click or Shift+S: keep them sailing."], no_ship if not standing else "")
+			"It takes %d of your warehouse's goods (%d Silver each, %d at most). Pays 2 more for each good the cities bring to port while it is out (up to 40). %d of 2 at sea. %s%s" % [load, SHIP_GOOD_PAY, SHIP_HOLD, ships, "Standing order ON: they sail by themselves (Shift+click or Shift+S stops it)." if standing else "Shift+click or Shift+S: keep them sailing.", " BLOCKADED: ships wait offshore until you clear the port." if blockaded else ""], no_ship if not standing else "")
 	ship_button.set_badge("auto %d/2" % ships if standing else "%d/2" % ships)
 	for i in IMPORTS.size():
 		_note_row(import_buttons[i], "%s (%d Silver, +8 Kleos)" % [IMPORTS[i][1], IMPORT_COST], "The ship brings %s. You earn the Kleos, not the Silver." % IMPORTS[i][2],
@@ -250,7 +253,7 @@ func _process(dt: float) -> void:
 	var festival := int(match_d.get("festival", 0))
 	var price_now := FESTIVAL_COST + 25 * mini(int(me.get("festivals", 0)), 4)  # each costs more than the last
 	_note_row(festival_button, "Festival: about %d s left" % festival if festival > 0 else "Hold a festival (%d Silver)" % price_now,
-			"For 90 s whatever the cities' Traders sell at the port pays them double, and every 2 loads are a Kleos for you.", _why("A festival is on." if festival > 0 else "", price_now, silver))
+			"For 90 s whatever the cities' Traders sell at the port pays them double, and every 2 loads are a Kleos for you.", _why("The port is blockaded." if blockaded else ("A festival is on." if festival > 0 else ""), price_now, silver))
 	festival_button.set_badge("%ds" % festival if festival > 0 else "")
 	var bars := int(me.get("adamant", 0))
 	var dock := int(me.get("ore_dock", 0))

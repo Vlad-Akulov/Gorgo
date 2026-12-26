@@ -115,7 +115,7 @@ int Sim::city_port_sale(uint8_t player, int load, bool grain) {
 }
 
 int Sim::harbour_fee(int pay, Faction seller) {
-    if (!has_merchants()) return pay;
+    if (!has_merchants() || blockaded()) return pay;  // (nobody at the door to collect it)
     // Smugglers slip past a raised fee as they do past a raised price.
     const int pct = seller == Faction::Thebes && smuggling() ? std::min(100, merchant_.price_pct[5]) : merchant_.price_pct[5];
     if (seller == Faction::Athens && decreed()) return pay;  // the Decree: Corinth takes nothing from Athens

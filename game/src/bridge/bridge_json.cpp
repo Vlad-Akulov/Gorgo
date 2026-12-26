@@ -82,6 +82,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::Stance: return "relation";
         case Event::Type::CartSeized: return "cart_seized";
         case Event::Type::HarbourFee: return "harbour_fee";
+        case Event::Type::Blockade: return "blockade";
         case Event::Type::GuardHired: return "guard_hired";
         case Event::Type::ImportLanded: return "import_landed";
         case Event::Type::Offering: return "offering";

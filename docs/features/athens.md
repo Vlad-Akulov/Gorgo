@@ -59,7 +59,7 @@ routed from it, then a Workshop.
 
 ## Wire and bridge
 
-- Faction 8; UnitKind 9 Hoplite, 12 Priest; objective kind 41 is a slowing field; BuildingKind 7 Farm, 8 Workshop. `BuildingState.queued` = queue (low nibble) | stock (high nibble).
+- Faction 8; UnitKind 9 Hoplite, 12 Priest; objective kind 42 is a slowing field; BuildingKind 7 Farm, 8 Workshop. `BuildingState.queued` = queue (low nibble) | stock (high nibble).
 - Player state: Athens `reserved[4]` = Grain on the Farms, `goods` = Arms in the Workshops; a Thebes player's `goods` = Arms held.
 - Bridge JSON: building rows have an 11th element `stock`; `me` has `arms` and `grain`; build `kind` 7 and 8; sow `kind` 9.
 - Client: `--view=athens` (menu card "Athens"), keys 1-6 sow Worker/Trader/Slinger/Pikeman/Champion/Priest, B/V/N build Agora/Farm/Workshop.

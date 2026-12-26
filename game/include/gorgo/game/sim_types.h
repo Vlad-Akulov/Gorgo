@@ -198,6 +198,7 @@ struct Event {
         RiddleAnswered,   // the stones: a = the last stone, b = who solved them, value = the RiddleAnswer
         SceneryFound,     // an old building gave something: a = site id, b = player, value = scenery_value(kind, what)
         TimberRefused,    // Thebes shut or opened their Sawmills to a buyer: a = the buyer's Faction, b = the Theban player, value = 1 shut, 0 open
+        Blockade,         // the port: a = 1 a rival is taking it, 2 it is blockaded, 3 lifted; b = their Faction, value = Kleos seized (on 3)
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
