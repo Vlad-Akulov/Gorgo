@@ -200,7 +200,7 @@ func rows(at: Vector2) -> Array:
 	var war := "Shut: the two cities are at war." if _at_war() else ""
 	if view.athens:
 		var farm = _nearest(_built(FARM, true), at)
-		out.append(_row("%s → %s" % [_place("farm", "Your Farm"), dock], "free grain, get 2.5 silver each and 1 kleos", farm, port))
+		out.append(_row("%s → %s" % [_place("farm", "Your Farm"), dock], "free grain, get 2.5 silver each; 4 grain are 5 kleos", farm, port))
 		out.append(_row("%s → %s" % [_place("farm", "Your Farm"), _place("workshop", "Workshop")], "2 grain make 1 Arm (2 with timber)", farm, _nearest(_built(WORKSHOP, true), at)))
 		out.append(_row("%s → %s" % [_place("sawmill", "Theban Sawmill"), _place("workshop", "Workshop")], "pay 1 silver a wood; doubles the Arms",
 				_nearest(_built(SAWMILL, false), at), _nearest(_built(WORKSHOP, true), at), war))

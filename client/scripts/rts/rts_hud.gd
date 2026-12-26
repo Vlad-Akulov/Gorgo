@@ -401,7 +401,7 @@ func price_card(act: int) -> Dictionary:
 func forge_card() -> Dictionary:
 	var market := int(view.match_state().get("market_first", 0)) == 1
 	var body := "Now: %s.\nForge first feeds your Workshop and ships what is left. Market first ships it all: silver and Kleos now, no new Arms." % ("market first" if market else "forge first")
-	body += "\nEvery Grain sold at the port or to Thebes is 1 Kleos."
+	body += "\nEvery 4 Grain sold at the port or to Thebes are 5 Kleos."
 	body += "\nNo Theban timber while you are enemies." if int(view.match_state().get("timber_refused", 0)) == 1 else "\nWith Theban timber a Workshop gets 2 Arms from 2 Grain."
 	return {"title": "Where your Grain goes", "key": "Y", "body": body}
 
