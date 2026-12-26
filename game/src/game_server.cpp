@@ -697,6 +697,8 @@ void GameServer::publish() {
         s.progress = uint8_t(std::clamp(int(100.0f * d.done / float(std::max(1, d.terms.goal))), 0, 100));
         s.reserved[0] = uint8_t(d.terms.task);
         s.reserved[1] = d.target;
+        // A torch whose runner fell is not one of the race's stops: it lies where they dropped it.
+        if (d.terms.task == PactTask::TorchRace && !d.bearer && d.done >= 1) s.reserved[1] |= kWorkDropped;
         s.pack(out);
         if (work_ids_.find(d.row) == work_ids_.end()) work_ids_[d.row] = sim_->reserve_ids(1);
         upsert(work_ids_[d.row], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
