@@ -648,7 +648,6 @@ private:
     struct Return {              // one of Corinth's who cheated death, on the way back
         uint8_t owner = 0;
         UnitKind kind = UnitKind::Guard;
-        bool giant = false;
         float left = 0;
     };
     std::vector<Return> returns_;

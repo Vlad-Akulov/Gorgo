@@ -36,6 +36,7 @@ struct Unit {
     bool sick = false;         // Apollo's plague
     bool giant = false;        // one of Corinth's Cyclopes
     bool sown = false;         // came up from Dragon's Teeth: paid nothing for
+    bool returned = false;     // cheated death once already (Sisyphus): the next one holds
     float swing = 0;           // drunk: seconds to its next blow at a neighbour
     bool braced = false;       // told to stop while her eye stirred: holds still, then carries on with its order
     float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt
