@@ -107,6 +107,16 @@ func _grain_row() -> Dictionary:  # Athens: where its Grain goes
 	return _row("port" if market else "workshop", "Y  Grain goes to %s (switch)" % ("market" if market else "the forge"), view.market_policy)
 
 
+## Thebes, at a Sawmill: may this side buy our timber? Green while they may, red once refused. `act` sells, act + 1 refuses.
+func _timber_row(who: String, act: int, bit: int) -> Dictionary:
+	var shut := _flag("timber_barred") & bit != 0
+	var row := _row("wood", "Sell timber to %s: %s (switch)" % [who, "NO" if shut else "yes"], view.timber_sales.bind(act if shut else act + 1), false, "", who.left(3))
+	row["tint"] = Color(1.9, 0.6, 0.5) if shut else Color(0.5, 1.9, 0.6)
+	var about := {"title": "%s %s buy your timber" % [who, "cannot" if shut else "may"], "body": "Click to %s. It covers all your Sawmills and makes nobody your enemy." % ("sell to them again" if shut else "stop selling to them")}
+	row["card"] = func() -> Dictionary: return about
+	return row
+
+
 ## Opens the relations panel: who may trade here and who is attacked.
 func _relations_row(about: String) -> Dictionary:
 	return _row("flag", "`  Relations: %s" % about, view.relations.open)
@@ -308,7 +318,7 @@ func _athens(what: String) -> Dictionary:
 			rows = [_hire_row()]
 		"their_sawmill":
 			title = "Theban Sawmill"
-			note = "Right-click here with a Trader to buy timber while you are at peace: it doubles a Workshop's Arms."
+			note = "Thebes will not sell you timber." if _flag("timber_barred") & 1 else "Right-click here with a Trader to buy timber while you are at peace: it doubles a Workshop's Arms."
 			rows = [_relations_row("Thebes")]
 		"spartan":
 			return _spartan()
@@ -340,7 +350,11 @@ func _thebes(what: String) -> Dictionary:
 		"sawmill":
 			title = "Sawmill"
 			note = _hands("Workers here cut wood") + " Athenian Traders buy your wood here, or right click with your own Trader to carry it to them."
-			rows = [_relations_row("Athens")]
+			rows = []
+			for buyer in [[Net.FACTION_ATHENS, "Athens", 38, 1], [Net.FACTION_MERCHANTS, "Corinth", 40, 2]]:
+				if RelationsMenu.stance_of(view.match_state(), Net.FACTION_THEBES, buyer[0]) >= 0:
+					rows.append(_timber_row(buyer[1], buyer[2], buyer[3]))
+			rows.append(_relations_row("Athens"))
 			_pact_rows(rows)
 		"home":
 			title = view.building_name(2)
@@ -449,6 +463,9 @@ func _merchants(what: String) -> Dictionary:
 	var note := ""
 	var rows := []
 	match what:
+		"their_sawmill":
+			title = "Theban Sawmill"
+			note = "Thebes will not sell you timber." if _flag("timber_barred") & 2 else "Right click it with a chariot: they buy timber here and sell it at the port."
 		"port":
 			title = "Port"
 			var pct := int(view.me().get("harbour_price", 100))

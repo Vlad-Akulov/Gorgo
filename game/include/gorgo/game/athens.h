@@ -125,6 +125,7 @@ inline constexpr uint32_t kOfferingAct = 34;    // Command::Type::Trade from eit
 inline constexpr uint32_t kHireGuardAct = 33;   // Command::Type::Trade from either city: hire one of the Merchants' blades (target.x = 1: a cutthroat) (docs/features/hired-guards.md)
 inline constexpr uint32_t kPoachAct = 35;       // ...: pay one of the Merchants' own blades to change sides (target.x = its unit id)
 inline constexpr uint32_t kAskFireAct = 36;    // Command::Type::Trade from Thebes: ask Corinth for the sacred fire (again takes it back)
+inline constexpr uint32_t kTimberAct = 38;  // Command::Type::Trade from Thebes: this = sell timber to Athens, +1 = refuse them; +2, +3 the same for Corinth
 inline constexpr uint32_t kPactAct = 31;  // Command::Type::Trade from either city: sign the pact on offer
 // Event::Type::Pact, field b.
 inline constexpr uint32_t kPactOffered = 1, kPactSigned = 2, kPactMet = 3, kPactThebesPaid = 4, kPactAthensPaid = 5, kPactLapsed = 6;

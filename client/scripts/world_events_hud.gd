@@ -407,6 +407,11 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("A city defaulted on Corinth: 3 Drachma for each of its people you kill, up to 5", gold)
 			elif a == 4 and (mine or corinth):
 				_say("You defaulted: Corinth take your Silver until %d is paid" % value if mine else "A city defaulted: their Silver is yours until %d is paid" % value, red if mine else gold, URGENT)
+		"timber_refused":
+			if mine:
+				_say("%s may %s" % ["Athens" if a == Net.FACTION_ATHENS else "Corinth", "no longer buy your timber" if value == 1 else "buy your timber again"], gold)
+			elif f == a:
+				_say("Thebes will not sell you timber any more" if value == 1 else "Thebes sell you timber again", red if value == 1 else gold)
 		"cart_seized":
 			if f == Net.FACTION_THEBES:
 				_say("Your fighters seized an Athenian cart's load", gold)

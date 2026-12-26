@@ -292,6 +292,36 @@ TEST(an_athenian_trader_fetches_theban_timber_and_the_workshop_makes_two_arms) {
     CHECK(r.sim.buildings().at(workshop).stock >= 3);                // more Arms than the 2 the Grain alone gives
 }
 
+TEST(thebes_can_refuse_timber_to_one_buyer_without_going_to_war) {
+    Rig r;
+    Building mill;
+    mill.id = 9000, mill.kind = BuildingKind::Sawmill, mill.faction = Faction::Thebes, mill.owner = r.th, mill.hp = 500;
+    uint32_t workshop = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.at && b.kind == BuildingKind::Workshop) workshop = id;
+    mill.pos = r.sim.buildings().at(workshop).pos + Vec2{0.0f, 14.0f};
+    r.sim.add_building_for_tests(mill);
+    r.sim.give_wood_for_tests(r.th, 20);
+    Command c;
+    c.type = Command::Type::Trade;
+    c.building = kTimberAct + 1;  // not to Athens
+    CHECK(r.sim.command(r.th, c) == CommandResult::Ok);
+    CHECK(r.sim.timber_refused(Faction::Athens));
+    CHECK(!r.sim.timber_refused(Faction::Merchants));
+    CHECK(r.sim.trade_open(Faction::Thebes, Faction::Athens));  // still at peace
+    const uint32_t cart = r.sim.spawn_unit(r.at, UnitKind::Trader, mill.pos);
+    order(r.sim, r.at, cart, mill.pos);
+    run(r.sim, 1.0);
+    CHECK(r.sim.units().at(cart).route[0] == 0);
+    CHECK(r.sim.units().at(cart).timber == 0);
+    c.building = kTimberAct;  // sell again
+    CHECK(r.sim.command(r.th, c) == CommandResult::Ok);
+    const double wood = r.sim.player(r.th)->wood;
+    order(r.sim, r.at, cart, mill.pos);
+    run(r.sim, 1.0);
+    CHECK(r.sim.player(r.th)->wood < wood);
+}
+
 TEST(thebes_can_eat_athenian_grain_and_a_fed_army_heals) {
     Rig r;
     Command eat;

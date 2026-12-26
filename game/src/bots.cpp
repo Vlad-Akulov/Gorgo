@@ -1167,7 +1167,7 @@ void Bot::route_caravans(Sim& sim, uint8_t player) {
         const Faction f = sim.player(b.owner)->faction;
         if (!sim.trade_open(Faction::Merchants, f)) continue;
         if (b.kind == BuildingKind::Farm && f == Faction::Athens) farms.push_back(id);
-        if (b.kind == BuildingKind::Sawmill && f == Faction::Thebes) mills.push_back(id);
+        if (b.kind == BuildingKind::Sawmill && f == Faction::Thebes && !sim.timber_refused(Faction::Merchants)) mills.push_back(id);
     }
     uint32_t fire_runner = 0;
     // One caravan fetches any raw ore shipped in; with none to fetch it goes back to goods.
