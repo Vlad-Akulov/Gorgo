@@ -873,11 +873,10 @@ func _update_trade_marks(w: Dictionary) -> void:
 				var bk := FpsModels.beast_kind(o)
 				var model: String = FpsModels.BEAST_MODELS[bk]
 				var mark_key := "%s_%d" % [key, bk]
-				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk == 10 else 0.8, 0.9 if bk == 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
-				Shade.dress((_trade_marks[mark_key] as Node3D).get_child(0), FpsModels.is_shade(o))
-				if bk == 10:
+				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk >= 10 else 0.8, 0.9 if bk >= 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
+				if bk == 10 or bk == 11:
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
-				elif bk >= 8:  # a flier rides at the height the server gives it
+				elif bk == 8 or bk == 9:  # a flier rides at the height the server gives it
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
@@ -2798,6 +2797,13 @@ func _send_to_units(order: Dictionary, ids: Array) -> void:
 var _disband_ms := -100000  # when Delete was first pressed
 var _disband_ids := []
 
+const BRUTE_KIND := 3  # UnitKind::Brute (schema.h)
+
+## Whether our sacrifice pact is under way (deal_popup.gd reads the same rows).
+func _owes_brutes() -> bool:
+	return _world.get("objectives", []).any(func(o: Array) -> bool:
+		return int(o[1]) == 9 and int(o[2]) == Net.me_player and int(o[5]) & 3 == 1 and int(DealPopup.terms(o).get("task_id", 0)) == DealPopup.SACRIFICE)
+
 ## Delete sends the selected units home for good. It takes two presses, on the same units, within 3 seconds.
 func disband() -> void:
 	var ids := []
@@ -2810,7 +2816,10 @@ func disband() -> void:
 	if ids != _disband_ids or Time.get_ticks_msec() - _disband_ms > 3000:
 		_disband_ids = ids
 		_disband_ms = Time.get_ticks_msec()
-		hud.toast("Press Delete again to remove %d unit%s (no refund)" % [ids.size(), "" if ids.size() == 1 else "s"])
+		var note := "Press Delete again to remove %d unit%s (no refund)" % [ids.size(), "" if ids.size() == 1 else "s"]
+		if _owes_brutes() and _world.get("units", []).any(func(u: Array) -> bool: return int(u[0]) in ids and int(u[5]) == BRUTE_KIND):
+			hud.alarm("Deleting a Brute does NOT sacrifice it. Walk it, alive, onto the altar south of Athens.")
+		hud.toast(note)
 		return
 	_disband_ids = []
 	net.send_command({"t": "cmd", "type": "disband", "units": ids})
