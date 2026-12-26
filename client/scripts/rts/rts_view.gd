@@ -880,6 +880,12 @@ func _landmark(key: String, kind: String, pos: Vector2) -> void:
 		_trade_marks[key] = n
 	(_trade_marks[key] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.y)
 
+func minimap_camp() -> Array:
+	if not map_view.starts.has("sparta"):
+		return []
+	var s: Array = map_view.starts["sparta"]
+	return [(Vector2(float(s[0]), float(s[1])) + Vector2(0.5, 0.5)) * map_view.tile_size]
+
 func minimap_stars() -> Array:
 	var out: Array = []
 	for o in _world.get("objectives", []):

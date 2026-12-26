@@ -203,3 +203,13 @@ TEST(map_a_spot_between_overlapping_buildings_is_known) {
     CHECK(m->in_block(wedged, 0.55f));
     CHECK(!m->in_block({100, 110}, 0.55f));
 }
+
+TEST(map_the_spartans_camp_blocks_round_his_start_and_leaves_it_open) {
+    GameMap m = arena();
+    const Vec2 home = m.start("sparta");
+    const float turn = home.y < m.world_height() * 0.5f ? -1.0f : 1.0f;  // its back is to the near edge
+    CHECK(!m.in_block(home, 0.6f));
+    CHECK(m.in_block(home + Vec2{0.0f, 9.0f} * turn, 0.6f));   // his tent
+    CHECK(m.in_block(home + Vec2{8.5f, 3.0f} * turn, 0.6f));   // another
+    CHECK(!m.in_block(home + Vec2{0.0f, -9.0f} * turn, 0.6f));  // the way inland
+}
