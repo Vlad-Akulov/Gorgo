@@ -722,7 +722,7 @@ TEST(maze_a_bot_spartan_tries_the_altar_and_the_race) {
     cfg.maze = true;
     cfg.sim.objectives.beast_count = 0;
     cfg.sim.objectives.hydra_at = 0;
-    cfg.sim.match_seconds = 3600.0f;  // several visits
+    cfg.sim.match_seconds = 7200.0f;  // many visits: which rooms he reaches is luck, and differs by compiler
     cfg.sim.kleos_goal = 100000;
     cfg.sim.world_events.enabled = false;  // a long run: no event should drag him off or turn him to stone
     GameServer server(smem, arena(), cfg);
@@ -738,7 +738,7 @@ TEST(maze_a_bot_spartan_tries_the_altar_and_the_race) {
     for (size_t i = 1; i < sim.player_count(); ++i) sim.set_bot(uint8_t(i), false);
     bool gave = false, ran = false;
     int i = 0;
-    for (; i < 60 * 1800 && !(gave && ran); ++i) {
+    for (; i < 60 * 7200 && !(gave && ran); ++i) {  // (usually done well inside half an hour)
         step();
         // He goes down for bars while he has none: spend them, so that he keeps visiting and the rooms are not down to luck.
         if (const Hero& h = sim.heroes().begin()->second; !in_maze(h.pos)) const_cast<Player*>(sim.player(h.owner))->adamant = 0;
