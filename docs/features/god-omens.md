@@ -9,7 +9,7 @@ does it happen. Devotion and cooldown are paid at the cast.
 | Smite | 2.5 s | 8 m; kills every hero and unit, 200 to buildings. 120 Devotion, 35 s cooldown |
 | Earthquake | 2.5 s | 14 m |
 | Summon beast | 2.5 s | 4 m |
-| Giant | 4 s | where it lands |
+| Typhon | 4 s | where it lands |
 | Curses (Lame foot, Bad harvest, Market fever, Stillness) | 2.5 s | around what they hit |
 | Rouse, Wake the Minotaur, Seal the shrines | 2.5 s | none: the sky and a line of text |
 

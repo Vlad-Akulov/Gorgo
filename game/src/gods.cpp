@@ -18,8 +18,8 @@ const PowerInfo kPowers[] = {
     {Power::WakeMinotaur, 90, 60.0f, false, "Wake the Minotaur", "the Labyrinth's Minotaur returns now, stronger"},
     {Power::SealShrines, 50, 40.0f, false, "Seal the shrines", "every shrine rests for a minute"},
     {Power::Smite, 120, 35.0f, true, "Smite", "a thunderbolt kills everything in a marked area"},
-    {Power::GiantCrush, 200, 240.0f, true, "Giant: crush", "a giant descends and tramples whatever it finds"},
-    {Power::GiantHunt, 220, 240.0f, true, "Giant: hunt", "a giant descends and tracks down whoever you point at"},
+    {Power::GiantCrush, 200, 240.0f, true, "Typhon: crush", "Typhon rises and tramples whatever he finds"},
+    {Power::GiantHunt, 220, 240.0f, true, "Typhon: hunt", "Typhon rises and tracks down whoever you point at"},
     {Power::Guide, 25, 10.0f, false, "Whisper: guide", "a cue in the Labyrinth that points at the nearest goal"},
     {Power::Mislead, 25, 10.0f, false, "Whisper: mislead", "the same cue, pointing at the Minotaur, who hears it too"},
     {Power::RaiseCrag, 60, 20.0f, true, "Raise a crag", "a mountain bursts from the ground"},
@@ -115,7 +115,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     for (const Omen& o : omens_) summons_coming += o.power == Power::Summon;
     if (info->id == Power::WakeMinotaur && !maze_) return CommandResult::Invalid;
     if (info->id == Power::Summon) {
-        for (const auto& [id, b] : beasts_) summons_coming += b.summoned && b.hp > 0;
+        for (const auto& [id, b] : beasts_) summons_coming += b.summoned && !b.brood && b.hp > 0;
         if (summons_coming >= g.summon_max) return CommandResult::Invalid;
     }
     if ((info->id == Power::RaiseCrag || info->id == Power::River || info->id == Power::Pass) && plan_terraform(info->id, c.target).empty())
@@ -159,7 +159,7 @@ bool Sim::find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose
     for (const auto& [uid, u] : units_)
         if (u.hp > 0 && u.owner < players_.size()) offer(uid, players_[u.owner].faction, u.pos);
     for (const auto& [bid, b] : beasts_)
-        if (b.hp > 0 && !in_maze(b.pos)) offer(bid, Faction::None, b.pos);
+        if (b.hp > 0 && !b.brood && !in_maze(b.pos)) offer(bid, Faction::None, b.pos);
     return best < 1e30f;
 }
 
@@ -172,7 +172,7 @@ bool Sim::stomp_lands(Vec2 at) const {
     for (const auto& [id, h] : heroes_)
         if (h.alive && !gods_spare(h.owner) && !in_maze(h.pos) && distance(h.pos, at) <= r) return true;
     for (const auto& [id, b] : beasts_)
-        if (b.hp > 0 && !in_maze(b.pos) && distance(b.pos, at) <= r) return true;
+        if (b.hp > 0 && !b.brood && !in_maze(b.pos) && distance(b.pos, at) <= r) return true;
     for (size_t i = 0; i < merchant_.ships.size(); ++i) {
         Vec2 ship;
         if (!gods_spare_side(Faction::Merchants) && ship_at(i, ship) && distance(ship, at) <= r + 2.0f) return true;
@@ -384,21 +384,22 @@ void Sim::tick_giants(float dt) {
                 for (const auto& [id, h] : heroes_)
                     if (h.alive && !gods_spare(h.owner) && !in_maze(h.pos) && distance(h.pos, gt.pos) < best) best = distance(h.pos, gt.pos), goal = h.pos, have = true;
                 for (const auto& [id, b] : beasts_)
-                    if (b.hp > 0 && !in_maze(b.pos) && distance(b.pos, gt.pos) < best) best = distance(b.pos, gt.pos), goal = b.pos, have = true;
+                    if (b.hp > 0 && !b.brood && !in_maze(b.pos) && distance(b.pos, gt.pos) < best) best = distance(b.pos, gt.pos), goal = b.pos, have = true;
                 gt.goal = goal;
             }
         }
+        if (typhon_acts(gt, goal, have, dt)) continue;  // gathering himself: he stands where he is
         if (have) {
-            const float step = std::min(distance(goal, gt.pos), (gt.hunt ? g.hunt_speed : g.crush_speed) * dt);
+            // Hunting, he pulls up where his stamp reaches, not on top of them: the Spartan has to be able to see him.
+            const float short_of = gt.hunt ? g.giant_radius - 0.2f : 0.0f;
+            const float step = std::clamp(distance(goal, gt.pos) - short_of, 0.0f, (gt.hunt ? g.hunt_speed : g.crush_speed) * dt);
             gt.pos = gt.pos + normalized(goal - gt.pos) * step;
         }
         gt.stomp -= dt;
-        if (gt.stomp > 0) continue;
-        gt.stomp = g.giant_stomp_s;
-        if (!stomp_lands(gt.pos)) continue;  // it only brings a foot down on someone or something, never on bare ground
-        god_blow(gt.pos, g.giant_radius, g.giant_unit_damage, g.giant_hero_damage, g.giant_unit_damage, g.giant_building_damage, 0);
-        emit({Event::Type::GodPower, uint32_t(gt.hunt ? Power::GiantHunt : Power::GiantCrush), 0, gt.pos, {}, 2});  // 2 = a stomp
+        // He only brings his weight down on someone or something, never on bare ground.
+        if (gt.stomp <= 0 && stomp_lands(gt.pos)) gt.act = kTyphonStomp, gt.act_left = g.typhon_stomp_wind;
     }
+    tick_brood(dt);
     giants_.erase(std::remove_if(giants_.begin(), giants_.end(), [](const Giant& gt) { return gt.left <= 0; }), giants_.end());
 }
 

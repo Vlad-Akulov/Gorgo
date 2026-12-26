@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05, "lion": 1.35, "minotaur": 1.0, "spartos": 1.0, "shade": 1.0}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05, "lion": 1.35, "minotaur": 1.0, "spartos": 1.0, "shade": 1.0, "typhon": 0.9, "brood": 1.4}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -67,7 +67,10 @@ func _ready() -> void:
 		var p := _skel.get_bone_parent(i)
 		var above := Basis.IDENTITY if p < 0 else _skel.get_bone_global_rest(p).basis
 		_rest[i] = [above.inverse(), _skel.get_bone_global_rest(i).basis]
+	var far := body.find_children("far*", "MeshInstance3D", true, false)
 	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if far.is_empty():
+			continue  # one with no light stand-in is drawn however far off
 		if String(mi.name).begins_with("far"):
 			mi.visibility_range_begin = FAR_M
 		else:
@@ -402,6 +405,12 @@ func _pose(delta: float) -> void:
 		_pace = lerpf(_pace, went / delta, 1.0 - exp(-4.0 * delta))
 	_gait = move_toward(_gait, 1.0 if went > 0.4 * delta and delta > 0.0 else 0.0, delta * 4.0)
 	var step := _walked * 2.2
+	if kind == "typhon":
+		_pose_typhon(rear, lunge)
+		return
+	if kind == "brood":
+		_pose_brood()
+		return
 	if kind == "cyclops":
 		_pose_cyclops(rear, lunge)
 		return
@@ -443,6 +452,54 @@ func _pose(delta: float) -> void:
 		for i in 3:  # the brush swings low behind it, and stiffens as it gathers itself
 			_turn("tail%d" % (i + 1), rear * 0.25, sin(_t * 2.0 - i * 0.8) * 0.18 * (1.0 - rear))
 	_breathe(delta)
+
+
+## Typhon slithers on two serpents, each rippling from hip to tail, under a mane that never stops writhing. Gathering
+## himself he rears with arms overhead (or spread wide to loose his brood); the blow brings them down.
+func _pose_typhon(rear: float, lunge: float) -> void:
+	var act := int(get_meta("act", 0))
+	var roar := float(get_meta("roar", 0.0))
+	var step := _walked * 0.8 + _t * 0.6
+	var move := 0.35 + 0.65 * _gait
+	for side: Array in [["l", -1.0, 0.0], ["r", 1.0, PI]]:
+		var n := String(side[0])
+		var s := float(side[1])
+		for i in 6:
+			var w := sin(step * 2.0 + float(side[2]) - i * 1.1) * move
+			_turn("leg_%s%d" % [n, i], w * 0.06 * float(i > 0), w * 0.2)
+		var spread := rear * 1.3 if act == 2 else 0.0
+		var up := 0.0 if act == 2 else rear * 2.7 + lunge * 0.9
+		var swing := sin(step * 2.0 + float(side[2])) * _gait * 0.25 * (1.0 - rear)
+		_turn("arm_" + n, up + swing, 0.0, s * (spread + rear * 0.25 + 0.04 * sin(_t * 1.5)))
+		_turn("fore_" + n, rear * 0.4 + 0.2 + lunge * 0.3)
+		_turn("hand_" + n, rear * 0.3)
+		var beat := sin(_t * (1.4 + rear * 6.0))
+		_turn("wing_" + n, 0.0, s * (-beat * 0.3 + rear * 0.5), s * (beat * 0.12 + rear * 0.35))
+	var body := get_node("Body") as Node3D
+	body.position.y = absf(sin(step * 2.0)) * 0.35 * _gait - lunge * 0.8
+	_turn("hips", 0.0, sin(step * 2.0) * 0.12 * _gait, sin(step * 2.0) * 0.07 * _gait)
+	var breath := sin(_t * 1.6)
+	_turn("spine", rear * 0.22 - lunge * 0.5, -sin(step * 2.0) * 0.1 * _gait)
+	_turn("chest", breath * 0.025 + rear * 0.18 - lunge * 0.3 + roar * 0.15)
+	_turn("neck", roar * 0.3 + rear * 0.1 - lunge * 0.1, sin(_t * 0.6) * 0.2 * (1.0 - rear))
+	_turn("head", roar * 0.25 + lunge * 0.15, sin(_t * 0.9) * 0.15 * (1.0 - rear), sin(_t * 31.0) * 0.06 * roar)
+	_turn("jaw", -0.08 - maxf(0.0, breath) * 0.08 - maxf(roar, maxf(rear, lunge)) * 0.6)
+	var fury := maxf(rear, roar)
+	for k in 14:
+		var fast := 1.0 + fury * 1.6
+		_turn("s%da" % k, sin(_t * 1.7 * fast + k) * 0.16 - fury * 0.25 + lunge * 0.3, cos(_t * 1.3 * fast + k * 2.1) * 0.2)
+		_turn("s%db" % k, sin(_t * 2.6 * fast + k * 1.7) * 0.3 + lunge * 0.7, sin(_t * 2.1 * fast + k * 0.9) * 0.3)
+
+
+## One of his runners: all legs and mouth.
+func _pose_brood() -> void:
+	var step := _walked * 2.6
+	_turn("leg_l", sin(step) * 0.9 * _gait)
+	_turn("leg_r", -sin(step) * 0.9 * _gait)
+	_turn("body", -0.15 * _gait, 0.0, sin(step) * 0.18 * _gait)
+	_turn("head", sin(_t * 9.0) * 0.2, sin(_t * 4.0) * 0.3)
+	_turn("tail", 0.0, sin(_t * 8.0) * 0.45)
+	(get_node("Body") as Node3D).position.y = absf(sin(step)) * 0.22 * _gait
 
 
 func _pose_chimera(rear: float, lunge: float) -> void:

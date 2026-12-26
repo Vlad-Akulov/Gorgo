@@ -24,7 +24,7 @@ const SHOVE_S := 0.18       # how long the slide takes
 const MOVING_KINDS := [1, 2, 10, 13, 21, 22, 33]
 # Kinds that stand where they are put (or whose x, y are not a place): stone, post, beacon, vault, heart, pact,
 # whisper, world event, tile, exit, shift, altar, hoard, lode, prices, throne, mouth, trap, star, Hydra head, flood mark, work site, fire, king's gold, sown field, Ares' altar, Hermes' race.
-const STILL_KINDS := [3, 4, 6, 7, 8, 9, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 35, 36]
+const STILL_KINDS := [3, 4, 6, 7, 8, 9, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 35, 36, 37]
 # Sections not smoothed here: shrines stand still, monsters smooth themselves (monster_actor.gd), fx are effects.
 const OTHER_SECTIONS := ["shrines", "monsters", "fx"]
 const SECTIONS := {

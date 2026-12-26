@@ -51,6 +51,7 @@ const EV_PLANTED := 3
 const EV_STANDARD_LOST := 4
 
 const Heading := preload("res://scripts/heading.gd")
+const Typhon := preload("res://scripts/typhon.gd")
 const HydraHeads := preload("res://scripts/hydra_heads.gd")
 const FIRE_CODE := 64  # weapons.h kFireCode
 var _camera: Camera3D
@@ -990,7 +991,7 @@ func _on_world() -> void:
 			elif gone["tag"] == "bld3" and Time.get_ticks_msec() - int(gone.get("hurt_ms", -100000)) < UnitMotion.RECENT_HURT_MS:
 				_fall(gone)  # a tower pulled down, not one that only passed out of sight
 			else:
-				if (str(gone["tag"]).begins_with("beast") or gone["tag"] == "giant") and (gone["node"] as Node3D).visible:
+				if str(gone["tag"]).begins_with("beast") and (gone["node"] as Node3D).visible:
 					_topple(gone)  # a summoned beast is struck off the list as it dies
 				(gone["node"] as Node3D).queue_free()
 			_entities.erase(id)
@@ -1448,12 +1449,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				Landmarks.set_beacon(_post_marks[id], int(o[5]) == 1, int(o[4]))
 				seen[id] = true
 				continue
-			10:  # the Gods' Giant: huge, red, not to be fought
-				e = _ensure(id, "giant", func() -> Node3D: return FpsModels.make("gods_giant", FpsModels.giant_placeholder))
+			10:  # Typhon, not to be fought
+				e = _ensure(id, "giant", func() -> Node3D: return Typhon.new(_gy))
 				_set_target(e, pos, 0.0, 100, false)
-				if int(o[6]) != 0 and not bool(e.get("stomping", false)) and (e["node"] as Node3D).get_child_count() > 1:
-					JankyRoll.stomp((e["node"] as Node3D).get_child(0) as Node3D)
-				e["stomping"] = int(o[6]) != 0
+				(e["node"] as Node3D).call("tell", o, w)
 			15:  # the Labyrinth's way out: a ring of light and its prize; gone while it rests
 				if _maze != null:
 					_maze.set_exit(Vector3(pos.x, 0, pos.z), int(o[5]) == 0)
@@ -1971,11 +1970,6 @@ func _process(dt: float) -> void:
 		# (Writing a node's place, even the same one, has the engine redo everything under it: not for one standing still.)
 		if not node.position.is_equal_approx(e["target"]):
 			node.position = node.position.lerp(e["target"], k)
-		if e.get("tag", "") == "giant" and node.get_child_count() > 1:  # it has no heading of its own: face where it walks
-			var step: Vector3 = node.position - from
-			if Vector2(step.x, step.z).length() > 0.005:
-				e["yaw"] = atan2(-step.x, -step.z)
-			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
 		if node.has_meta("legs"):  # a beast walks on its legs instead of gliding
 			var went := Vector2(node.position.x - from.x, node.position.z - from.z).length()
 			e["walked"] = float(e.get("walked", 0.0)) + went
