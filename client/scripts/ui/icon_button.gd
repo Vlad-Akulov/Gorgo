@@ -133,10 +133,23 @@ func _open() -> void:
 		return
 	if _card == null:
 		_card = HoverCard.new()
-		add_child(_card)
+		_card.theme = get_tree().root.theme  # (a CanvasLayer between stops it being inherited)
+		var front := CanvasLayer.new()  # its own, or a HUD on a higher layer (the status icons) draws over the card
+		front.layer = _card_layer()
+		add_child(front)
+		front.add_child(_card)
 	_card.visible = true
 	_refresh()
 	set_process(true)
+
+
+## Over every HUD, the pacts and the banners (but under Relations, the Esc help and Settings), and always over the
+## layer the button itself is on.
+func _card_layer() -> int:
+	var at: Node = get_parent()
+	while at != null and not at is CanvasLayer:
+		at = at.get_parent()
+	return maxi(51, (at as CanvasLayer).layer + 1 if at != null else 0)
 
 
 func _close() -> void:
@@ -146,6 +159,9 @@ func _close() -> void:
 
 
 func _process(_dt: float) -> void:
+	if not is_visible_in_tree():  # (the card's own layer does not hide with the HUD)
+		_close()
+		return
 	_refresh()
 
 
