@@ -12,6 +12,7 @@ const PIG_EYE := 0.75  # as a pig (circe.gd)
 const GodFx := preload("res://scripts/god_fx.gd")
 var _god_fx: GodFx
 const Circe := preload("res://scripts/circe.gd")
+const JankyRoll := preload("res://scripts/janky_roll.gd")
 const Gorgon := preload("res://scripts/gorgon.gd")
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
 # offsets come from; it is built for a 78 degree vertical FOV, -Z forward).
@@ -1360,7 +1361,13 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					var ahead := Vector3(-sin(e["yaw"]), 0, -cos(e["yaw"])) * (e["span"] as Vector2).x
 					pos.y = maxf(pos.y, (_gy(pos.x + ahead.x, pos.z + ahead.z) + _gy(pos.x - ahead.x, pos.z - ahead.z)) * 0.5)
 				# a monster gathering or striking keeps its aim: shouldered back by the Spartan, it must not turn its back
-				var holding := bk > 4 and ((int(o[6]) & 8) != 0 or (int(o[5]) & 2) != 0)
+				var rolling := bk == 3 and ((int(o[5]) >> 2) & 3) != 0  # the werewolf has just got out of a throw's way
+				if rolling and not bool(e.get("rolling", false)):
+					e["roll_t"] = 0.0
+					e["roll_from"] = (e["node"] as Node3D).position
+					e["roll_way"] = JankyRoll.way(e["roll_from"], pos, (e["node"] as Node3D).basis)
+				e["rolling"] = rolling
+				var holding := rolling or bk > 4 and ((int(o[6]) & 8) != 0 or (int(o[5]) & 2) != 0)
 				var now := Time.get_ticks_msec()
 				var way := Heading.step(e, pos, now)
 				if bk == 4:  # the server turns it: its heads must hang where they are struck
@@ -1976,6 +1983,13 @@ func _process(dt: float) -> void:
 			node.rotation.z = shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
 		if e.has("span"):
 			_lie_on_slope(e, node, dt)
+		if e.has("roll_t"):
+			e["roll_t"] = float(e["roll_t"]) + dt
+			if float(e["roll_t"]) < JankyRoll.TIME:
+				JankyRoll.pose(node, e["roll_from"], e["target"], e["roll_t"], e["roll_way"])
+			else:
+				e.erase("roll_t")
+				node.position = e["target"]
 		if e.has("anim") and e["anim"] != null:
 			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tending", false) or (e.get("busy", false) and str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites)))
 	for f in _fx:
