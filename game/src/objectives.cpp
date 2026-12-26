@@ -210,6 +210,7 @@ void Sim::tick_objectives(float dt) {
         else b.seen = b.seen + (b.pos - b.seen) * std::min(1.0f, dt / 0.15f);
         b.bite_cd = std::max(0.0f, b.bite_cd - dt);
         b.raiding = std::max(0.0f, b.raiding - dt);
+        b.grudge = std::max(0.0f, b.grudge - dt);
         if (b.kind == kHydra) tick_hydra_heads(b, dt);
         if (b.pile > 0) {
             tick_pile(b, dt);
@@ -250,6 +251,15 @@ void Sim::tick_objectives(float dt) {
             if (below && d > 0.1f && sight(b.pos, (u.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;
             if (unroused(u.owner, u.pos, d)) continue;
             if (d < best && (free || distance(u.pos, b.home) < leash)) best = d, meat = &u, prey = nullptr;
+        }
+        // Hurt, it goes for whoever did it: past its usual range and leash, into town, and in spite of anything that
+        // would otherwise keep it off them.
+        Hero* sore_hero = nullptr;
+        Unit* sore_unit = nullptr;
+        beast_foe(b, sore_hero, sore_unit);
+        if (sore_hero || sore_unit) {
+            prey = sore_hero, meat = sore_unit;
+            best = distance(prey ? prey->pos : meat->pos, b.pos);
         }
         b.chasing = prey != nullptr || meat != nullptr;
         if (b.kind == kHydra) {
@@ -377,7 +387,22 @@ void Sim::bite_unit(const Beast& b, Unit& u, int damage) {
 }
 
 // A javelin that hit beast `id`: returns true if it was a beast.
-bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
+void Sim::beast_foe(const Beast& b, Hero*& hero, Unit*& unit) {
+    hero = nullptr, unit = nullptr;
+    if (b.grudge <= 0) return;
+    const auto reachable = [&](Vec2 at) {
+        if (in_maze(at) != in_maze(b.pos)) return false;
+        const float d = distance(at, b.pos);  // below, its walls still hide whoever it was
+        return !in_maze(at) || d <= 0.1f || sight(b.pos, (at - b.pos) * (1.0f / d), d) >= d - 0.1f;
+    };
+    if (const auto h = heroes_.find(b.foe); h != heroes_.end()) {
+        if (h->second.alive && h->second.shield <= 0 && reachable(h->second.pos)) hero = &h->second;
+    } else if (const auto u = units_.find(b.foe); u != units_.end()) {
+        if (u->second.hp > 0 && !untouchable(u->second) && reachable(u->second.pos)) unit = &u->second;
+    }
+}
+
+bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head, uint32_t by) {
     auto it = beasts_.find(id);
     if (it == beasts_.end() || it->second.hp <= 0) return false;
     Beast& b = it->second;
@@ -395,6 +420,19 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
     }
     b.hp -= damage;
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
+    if (const Hero* h = hero_of(attacker); by == 0 && h) by = h->id;
+    if (by != 0) {  // it turns on whoever struck, unless it is already after someone nearer
+        const auto where = [&](uint32_t who) {
+            if (const auto h = heroes_.find(who); h != heroes_.end()) return distance(h->second.pos, b.pos);
+            const auto u = units_.find(who);
+            return u != units_.end() ? distance(u->second.pos, b.pos) : 1e30f;
+        };
+        Hero* sore_hero = nullptr;
+        Unit* sore_unit = nullptr;
+        beast_foe(b, sore_hero, sore_unit);
+        if ((!sore_hero && !sore_unit) || where(by) <= where(b.foe)) b.foe = by;
+        b.grudge = kBeastGrudge;
+    }
     if (b.prize == kPrizeBull && attacker < players_.size()) b.mad_at = attacker;
     if (b.hp <= 0 && b.prize) {  // an event's creature: no pelts and no coming back
         b.hp = 0;
@@ -417,7 +455,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
             players_[attacker].pelts = std::min(15, players_[attacker].pelts + b.loot_pelts);
         }
         b.loot_drachma = b.loot_pelts = 0, b.flee_left = 0, b.quills = 0, b.rock_left = 0, b.raiding = 0;
-        b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
+        b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false, b.grudge = 0;
         if (b.kind == kHydra && attacker < players_.size())  // adamantium from its belly, for whoever killed it
             players_[attacker].adamant = std::min(15, players_[attacker].adamant + (players_[attacker].faction == Faction::Sparta ? kHydraBarsHero : kHydraBarsCity));
         pact_progress(attacker, PactTask::Monsters);
@@ -447,6 +485,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
 bool Sim::hit_boss(int damage, uint8_t attacker) {
     if (!maze_ || !boss_.alive || boss_.hp <= 0) return false;
     boss_.hp -= damage;
+    if (attacker < players_.size()) boss_.angry_at = attacker, boss_.anger = kBeastGrudge;
     emit({Event::Type::Hit, kMinotaurEventId, attacker, boss_.pos, {}, damage});
     if (boss_.hp > 0) return true;
     boss_.hp = 0, boss_.alive = false, boss_.respawn = config_.objectives.minotaur_respawn_s;
@@ -463,6 +502,7 @@ bool Sim::hit_boss(int damage, uint8_t attacker) {
 }
 
 void Sim::tick_boss(float dt) {
+    boss_.anger = boss_.alive ? std::max(0.0f, boss_.anger - dt) : 0.0f;
     if (!maze_ || boss_.alive) return;
     boss_.respawn -= dt;
     if (boss_.respawn <= 0) boss_.alive = true, boss_.hp = config_.objectives.minotaur_hp + 100 * std::min(boss_.deaths, 5);

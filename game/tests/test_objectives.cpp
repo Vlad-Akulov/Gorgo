@@ -516,7 +516,9 @@ TEST(objectives_a_werewolf_rolls_out_of_a_long_throw_and_is_hit_by_a_short_one) 
 
 TEST(objectives_a_cyclops_grown_from_a_soldier_is_hit_as_wide_as_it_is_drawn) {
     for (const bool giant : {false, true}) {
-        Rig r;
+        SimConfig c;
+        c.objectives.beast_count = 0;  // only the javelin: no monster to come for whoever hits it
+        Rig r(c);
         CHECK(r.sim.teleport_hero(r.hero, {40.0f, 40.0f}));
         const uint32_t id = r.sim.spawn_unit_for_tests(1, UnitKind::Brute, {45.0f, 41.35f});
         r.sim.place_unit_for_tests(id, {45.0f, 41.35f});  // beside the line of the throw, clear of an ordinary soldier
@@ -551,4 +553,37 @@ TEST(objectives_a_monster_turns_on_whoever_is_right_beside_it_even_in_town) {
         run(r.sim, 0.2);
         CHECK_EQ(r.sim.beasts().at(beast).chasing, off < 8.0f);
     }
+}
+
+TEST(objectives_a_beast_goes_for_whoever_hurts_it_from_beyond_its_range) {
+    SimConfig c;
+    c.objectives.beast_count = 1;
+    c.objectives.beast_spots = {{128.0f, 128.0f}};
+    Rig r(c);
+    const Vec2 stand{128.0f, 90.0f};  // 38 m off: well outside what it notices
+    CHECK(r.sim.teleport_hero(r.hero, stand));
+    run(r.sim, 4.0);  // (past any shelter he starts with)
+    CHECK(!r.beast().chasing);
+    const float before = distance(r.beast().pos, stand);
+    CHECK(r.sim.hit_beast_for_tests(r.beast().id, 1, r.sp));
+    run(r.sim, 2.0);
+    CHECK(r.beast().chasing);
+    CHECK(distance(r.beast().pos, stand) < before - 6.0f);
+}
+
+TEST(objectives_a_beast_goes_for_a_unit_that_hurts_it_and_forgets_after_a_while) {
+    SimConfig c;
+    c.objectives.beast_count = 1;
+    c.objectives.beast_spots = {{128.0f, 128.0f}};
+    Rig r(c);
+    CHECK(r.sim.teleport_hero(r.hero, {10.0f, 10.0f}));
+    const uint32_t unit = r.sim.spawn_unit_for_tests(1, UnitKind::Brute, {128.0f, 96.0f});
+    CHECK(r.sim.hit_beast_for_tests(r.beast().id, 1, 1, unit));
+    run(r.sim, 0.2);
+    CHECK(r.beast().chasing);
+    CHECK_EQ(r.beast().foe, unit);
+    CHECK(r.sim.teleport_hero(r.hero, {10.0f, 10.0f}));
+    r.sim.damage_unit_for_tests(unit, 100000, 255);
+    run(r.sim, 0.2);
+    CHECK(!r.beast().chasing);
 }

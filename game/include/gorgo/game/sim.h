@@ -188,7 +188,7 @@ public:
     void summon_beast_for_tests(Vec2 at) { summon_beast(at); }
     void make_giant_for_tests(uint32_t id) { units_.at(id).giant = true; }
     uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 at) { return spawn_unit(owner, kind, at); }
-    bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
+    bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker, uint32_t by = 0) { return hit_beast(id, damage, attacker, -1, by); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void set_grain_for_tests(uint32_t id, int n) { units_.at(id).cargo = n, units_.at(id).grain = true; }
     void give_stock_for_tests(uint32_t id, int n) { buildings_.at(id).stock = n; }
@@ -303,6 +303,8 @@ public:
         float burn = 0, burn_acc = 0, chill = 0;  // weapon effects on it
         uint8_t burn_owner = 255;
         bool stagger = false;  // a heavy blow the Labyrinth has yet to act on
+        float anger = 0;       // seconds it still hunts whoever hurt it, wherever they are
+        uint8_t angry_at = 255;
     };
     const Boss& boss() const { return boss_; }
     bool take_boss_stagger() { return std::exchange(boss_.stagger, false); }
@@ -733,7 +735,10 @@ private:
     Omen make_omen(Power power, uint8_t caster, Vec2 aim);
     void tick_objectives(float dt);
     void riddle_reset();
-    bool hit_beast(uint32_t id, int damage, uint8_t attacker, int head = -1);
+    // `by` is the unit that struck; without one it was `attacker`'s hero.
+    bool hit_beast(uint32_t id, int damage, uint8_t attacker, int head = -1, uint32_t by = 0);
+    // The one a hurt beast is after, if it can still be got at: at most one of the two is set.
+    void beast_foe(const Beast& b, Hero*& hero, Unit*& unit);
     void pay_spartan(uint8_t player, int drachma, int kleos, KleosWhy why, KleosFrom from = KleosFrom::Deeds);
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
     void tick_plague(struct WorldEvent& e, float dt);

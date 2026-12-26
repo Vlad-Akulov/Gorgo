@@ -80,7 +80,9 @@ TEST(trade_seasons_follow_the_match_clock) {
 }
 
 TEST(trade_shieldwalls_and_brutes_are_locked_in_the_buildup_until_the_drill_is_bought) {
-    Rig r;
+    SimConfig c = quick();
+    c.objectives.beast_count = 0;  // a monster the Runner took on would hunt it down at the shop
+    Rig r(c);
     r.sim.set_bot(r.th, false);
     CHECK(r.sim.command(r.th, r.sow(UnitKind::Shieldwall)) == CommandResult::Locked);
     CHECK(r.sim.command(r.th, r.sow(UnitKind::Brute)) == CommandResult::Locked);

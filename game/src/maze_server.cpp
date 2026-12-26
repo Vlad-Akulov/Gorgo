@@ -118,7 +118,8 @@ void GameServer::maze_tick() {
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
         if (h.alive && h.shield <= 0 && in_labyrinth(h.pos))
-            bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || sim_->maze_lured(), h.hp > blood_price(h.owner)});
+            bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || sim_->maze_lured(), h.hp > blood_price(h.owner),
+                              sim_->boss().anger > 0 && sim_->boss().angry_at == h.owner});
     for (size_t i = 0; i < maze_dens_.size(); ++i)
         if (const auto it = sim_->beasts().find(maze_dens_[i]); it != sim_->beasts().end()) maze_->set_den_beast(i, it->second.hp > 0, it->second.pos);
     for (const auto& [id, h] : sim_->heroes())

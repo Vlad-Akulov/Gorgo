@@ -596,7 +596,7 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         i.x_cm = int32_t((b.pos.x - kMazeWorldX - kNavOffsetM) * 100.0f);
         i.y_cm = int32_t((b.pos.y - kNavOffsetM) * 100.0f);
         i.loud = b.loud;
-        i.marked = gilded_.count(b.id) != 0 || scent;
+        i.marked = gilded_.count(b.id) != 0 || scent || b.angered;
         in.push_back(i);
         ids.push_back(b.id);
         if (in_chamber(b.pos) && rewarded_.insert(b.id).second) out.reached.push_back(b.id);
