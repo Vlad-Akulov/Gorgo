@@ -21,7 +21,7 @@ CommandResult Sim::order_standard(uint8_t player_index, bool present) {
     p.spent += kStandardPrice;
     add_devotion(double(kStandardPrice) * config_.gods.tithe_pct / 100.0);  // the gods take their tithe
     shop_.till += kStandardPrice;
-    merchant_sale(kStandardPrice, false);
+    merchant_sale(kStandardPrice, {"shop counter cut: Standard ordered", Faction::Sparta}, false);
     p.banner = Banner::Coming;
     p.banner_left = kStandardDeliveryS;
     p.banner_at = port_.pos;
@@ -107,7 +107,7 @@ void Sim::tick_standards(float dt) {
         p.banner_left -= dt;
         if (p.banner_held >= kStandardHoldS) {
             p.banner = Banner::None;
-            add_kleos(players_[who].faction, kKleosStandardKill);
+            add_kleos(players_[who].faction, kKleosStandardKill, {"fallen Standard taken", faction_of(p.index)});
             emit({Event::Type::StandardLost, p.banner_id, p.index, p.banner_at, {}, 0});
         } else if (p.banner_left <= 0) {
             p.banner = Banner::None;
@@ -140,7 +140,7 @@ void Sim::tick_standards(float dt) {
         Player& p = players_[b.owner];
         p.standards = std::max(0, p.standards - 1);
         provoke(b.owner, who);
-        add_kleos(players_[who].faction, kKleosStandardKill);
+        add_kleos(players_[who].faction, kKleosStandardKill, {"planted Standard taken", faction_of(b.owner)});
         pact_progress(who, PactTask::Standards);
         emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
     }

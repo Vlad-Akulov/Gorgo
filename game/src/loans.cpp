@@ -52,7 +52,7 @@ void Sim::loan_paid(Loan& l, uint8_t city, int silver) {
         if (p.faction == Faction::Merchants) p.bronze += silver;
     if (l.owed > 0) return;
     merchant_.earned += config_.loan.owed - config_.loan.silver;
-    add_kleos(Faction::Merchants, config_.loan.kleos, KleosFrom::Trade);
+    add_kleos(Faction::Merchants, config_.loan.kleos, "loan repaid", KleosFrom::Trade);
     l = {LoanState::None, 0, config_.loan.rest_s};
     emit({Event::Type::Loan, kLoanPaid, city, {}, {}, config_.loan.kleos});
 }
@@ -80,7 +80,7 @@ void Sim::collect_debt(const Unit& u, uint8_t spartan) {
     Loan& l = loans_[f == Faction::Athens ? 1 : 0];
     if (l.state != LoanState::Defaulted || l.collected >= kCollectorMost) return;
     ++l.collected;
-    pay_spartan(spartan, kCollectorDrachma, 0);
+    pay_spartan(spartan, kCollectorDrachma, 0, "debt collected");
     emit({Event::Type::SceneryFound, 0, spartan, u.pos, {}, scenery_value(SiteKind::Collect, kCollectorDrachma)});
 }
 

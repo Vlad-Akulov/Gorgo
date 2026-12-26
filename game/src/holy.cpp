@@ -67,7 +67,7 @@ bool Sim::make_offering(Unit& u, uint32_t id) {
     s.cooldown = config_.trade.shrine_cooldown_s;
     s.progress = 0;
     bless(u.owner, s.god, config_.trade.favour_s);
-    add_kleos(owner.faction, config_.trade.offer_kleos, KleosFrom::Holdings);
+    add_kleos(owner.faction, config_.trade.offer_kleos, "goods offered at a shrine", KleosFrom::Holdings);
     if (s.god == Favour::Apollo) pact_progress(u.owner, PactTask::Apollo);
     emit({Event::Type::ShrineBlessing, s.id, u.owner, s.pos, {}, int(s.god)});
     return true;
@@ -82,7 +82,7 @@ void Sim::fire_spoils(uint8_t player, uint32_t beacon, Vec2 at) {
     int value = 0;
     switch (p.faction) {
         case Faction::Sparta: p.brand = t.brand_s, value = int(t.brand_s); break;  // a burning brand for his javelins
-        case Faction::Athens: add_kleos(p.faction, t.douse_athens_kleos), value = t.douse_athens_kleos; break;  // the city sings of it
+        case Faction::Athens: add_kleos(p.faction, t.douse_athens_kleos, {"watch-fire doused", Faction::Thebes}), value = t.douse_athens_kleos; break;  // the city sings of it
         case Faction::Merchants: p.bronze += double(t.douse_silver), value = t.douse_silver; break;  // the ash, sold
         default: return;
     }
@@ -179,15 +179,15 @@ void Sim::answer_riddle(uint8_t player, const Stone& last) {
             break;
     }
     pact_progress(player, PactTask::Riddle);
-    pay_spartan_riddle(player, paid, c.riddle_kleos);
+    pay_spartan_riddle(player, paid, c.riddle_kleos, "riddle stones solved");
     emit({Event::Type::ObjectiveDone, last.id, player, last.pos, {}, paid});
     emit({Event::Type::RiddleAnswered, last.id, player, last.pos, {}, int(answer)});
 }
 
 // The Spartan's share goes through his usual income (Merchant's eye, the Gods' share); a city just earns the Kleos.
-void Sim::pay_spartan_riddle(uint8_t player, int drachma, int kleos) {
-    if (players_[player].faction == Faction::Sparta) pay_spartan(player, drachma, kleos);
-    else add_kleos(players_[player].faction, kleos);
+void Sim::pay_spartan_riddle(uint8_t player, int drachma, int kleos, KleosWhy why) {
+    if (players_[player].faction == Faction::Sparta) pay_spartan(player, drachma, kleos, why);
+    else add_kleos(players_[player].faction, kleos, why);
 }
 
 }  // namespace gorgo::game

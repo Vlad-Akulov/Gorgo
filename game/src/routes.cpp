@@ -241,7 +241,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 owner.bronze += double(pay) * corinth_mult();
                 if (u.grain) festival_sale(owner, u.cargo);
                 merchant_.earned += double(load * margin * 2) * corinth_mult();
-                merchant_.kleos_carry += double(load * margin * 2) * corinth_mult();
+                corinth_carry(double(load * margin * 2) * corinth_mult(), u.grain ? "Corinth caravan sold Grain at the port" : "Corinth caravan sold goods at the port");
                 port_.sold += load;
                 pact_progress(u.owner, PactTask::Cargo, float(load));
                 u.cargo = 0, u.timber = 0, u.grain = false, u.from = 0;

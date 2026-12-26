@@ -626,7 +626,7 @@ CommandResult Sim::disband_command(uint8_t player_index, const Command& c) {
         --best_units_[k];
         const int halves = config_.trade.goals.unit_halves[k], before = growth_halves_ / 2;
         growth_halves_ -= halves;
-        add_kleos(Faction::Thebes, growth_halves_ / 2 - before, KleosFrom::Holdings);
+        add_kleos(Faction::Thebes, growth_halves_ / 2 - before, "unit disbanded (growth taken back)", KleosFrom::Holdings);
     }
     return gone > 0 ? CommandResult::Ok : CommandResult::Invalid;
 }
@@ -682,10 +682,23 @@ void Sim::refresh_blocks() {
     map_->set_blocks(std::move(blocks));
 }
 
-void Sim::add_kleos(Faction f, int amount, KleosFrom from) {
+void Sim::corinth_carry(double silver, KleosWhy why) {
+    merchant_.kleos_carry += silver;
+    if (config_.kleos_log && silver != 0)
+        kleos_log_.push_back({match_elapsed(), Faction::Merchants, silver / std::max(1, config_.merchants.silver_per_kleos), silver, 0, KleosFrom::Trade, why.what, why.other, why.item});
+}
+
+void Sim::add_kleos(Faction f, int amount, KleosWhy why, KleosFrom from) {
     // All three watch-fires lit: only Thebes earn. All three Standards up: only Sparta does. Both at once cancel.
     const bool fires = all_fires_lit(), banners = all_standards_up();
-    if (amount > 0 && fires != banners && f != (fires ? Faction::Thebes : Faction::Sparta)) return;
+    const bool refused = amount > 0 && fires != banners && f != (fires ? Faction::Thebes : Faction::Sparta);
+    if (config_.kleos_log && amount != 0) {
+        if (why.what)
+            kleos_log_.push_back({match_elapsed(), f, double(refused ? 0 : amount), 0, refused ? amount : 0, from, why.what, why.other, why.item});
+        else if (refused)  // the silver was entered as it came in: take back what it never became
+            kleos_log_.push_back({match_elapsed(), f, double(-amount), 0, amount, from, "silver that paid nothing (every other side was shut out)", Faction::None, nullptr});
+    }
+    if (refused) return;
     kleos_[size_t(f)] += amount;
     kleos_from_[size_t(f)][size_t(from)] += amount;
 }
@@ -1063,7 +1076,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         }
         if (u.ore && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {  // a fence at Corinth takes it
             const int pay = config_.scenery.ore_fence_drachma;
-            pay_spartan(attacker_player, pay, 0);
+            pay_spartan(attacker_player, pay, 0, "fence");
             emit({Event::Type::SceneryFound, 0, attacker_player, u.pos, {}, scenery_value(SiteKind::Fence, pay)});
         }
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size()) collect_debt(u, attacker_player);
@@ -1078,7 +1091,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo + u.timber);  // a loaded trader's cargo is plunder
             u.cargo = 0, u.timber = 0;
-            add_kleos(players_[attacker_player].faction, stats_of(u.kind).kleos);
+            add_kleos(players_[attacker_player].faction, stats_of(u.kind).kleos, {"killed a unit", faction_of(u.owner), unit_label(u.kind)});
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }
     }
@@ -1098,7 +1111,7 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
         Player& sp = players_[attacker_player];
         sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
     }
-    add_kleos(Faction::Sparta, kKleosToothFieldKill);
+    add_kleos(Faction::Sparta, kKleosToothFieldKill, {"destroyed a building", faction_of(b.owner), building_label(b.kind)});
     emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
 }
 
@@ -1164,7 +1177,8 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
+        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100,
+                  {"the Spartan died", faction_of(h.owner)});
         ++h.deaths;
         if (config_.economy.scarce && h.owner < players_.size()) {  // whoever brings him down spills half of what he carries
             Player& p = players_[h.owner];
@@ -1187,7 +1201,7 @@ void Sim::tick_buildings(float dt) {
             b.kleos_in -= dt;
             if (b.kleos_in <= 0) {
                 b.kleos_in += kStandardKleosPeriod;
-                add_kleos(Faction::Sparta, 1, KleosFrom::Holdings);
+                add_kleos(Faction::Sparta, 1, "Standard standing", KleosFrom::Holdings);
                 if (b.owner < players_.size()) standard_pays(b);
             }
             continue;
@@ -1496,7 +1510,7 @@ void Sim::tick_mines(float dt) {
         if (n.capture < (claiming ? kMineClaimTime : kMineRaidTime)) continue;
         n.capture = 0;
         n.owner = claiming ? Faction::Thebes : Faction::None;
-        if (raiding) add_kleos(Faction::Sparta, kKleosMineRaid), intel_[2] += 1.0f;
+        if (raiding) add_kleos(Faction::Sparta, kKleosMineRaid, {"mine raided", Faction::Thebes}), intel_[2] += 1.0f;
         if (raiding)
             for (Player& q : players_)
                 if (q.faction == Faction::Thebes && q.doctrine_left > 0 && q.doctrine == 3) q.doctrine_tally += 1;

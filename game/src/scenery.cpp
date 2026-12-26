@@ -103,7 +103,7 @@ bool Sim::take_tripod(Site& s, uint8_t player) {
     Player& p = players_[player];
     const SceneryConfig& c = config_.scenery;
     int got = 0;
-    if (p.faction == Faction::Sparta) pay_spartan(player, c.tripod_drachma, 0), got = c.tripod_drachma;
+    if (p.faction == Faction::Sparta) pay_spartan(player, c.tripod_drachma, 0, "tripod"), got = c.tripod_drachma;
     else if (p.faction == Faction::Merchants) p.bronze += double(c.tripod_silver), got = c.tripod_silver;
     else return false;
     s.view_left = 0;
@@ -144,7 +144,7 @@ bool Sim::search_ruin(Site& s, uint8_t player) {
     Player& p = players_[player];
     int got = 0;
     switch (p.faction) {
-        case Faction::Sparta: pay_spartan(player, c.ruin_drachma, 0), got = c.ruin_drachma; break;
+        case Faction::Sparta: pay_spartan(player, c.ruin_drachma, 0, "ruin"), got = c.ruin_drachma; break;
         case Faction::Thebes: p.wood += double(c.ruin_wood), got = c.ruin_wood; break;
         case Faction::Athens:
         case Faction::Merchants: p.bronze += double(c.ruin_silver), got = c.ruin_silver; break;
