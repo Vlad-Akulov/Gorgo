@@ -67,7 +67,7 @@ void Sim::tick_pact(float dt) {
         bool mill = false;
         for (const auto& [id, b] : buildings_)
             mill |= b.kind == BuildingKind::Sawmill && b.owner == thebes->index && b.hp > 0 && b.build_left <= 0;
-        thebes_held_it_up = !mill || thebes->wood < double(config_.athens.timber_reserve + owed);
+        thebes_held_it_up = !mill || timber_refused(Faction::Athens) || thebes->wood < double(config_.athens.timber_reserve + owed);
     }
     Player& payer = thebes_held_it_up ? *thebes : *athens;
     Player& payee = thebes_held_it_up ? *athens : *thebes;

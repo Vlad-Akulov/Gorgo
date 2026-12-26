@@ -20,6 +20,12 @@ seat's settings are public (the panel shows what each faction holds toward you).
 
 A pact needs both cities not to be enemies; turning enemy while it runs breaks it and costs the side that did.
 
+## Timber sales
+Thebes can also refuse timber to one buyer without making them an enemy: click a Sawmill and switch "Sell timber to
+Athens" or "to Corinth". It covers all their Sawmills. A Trader or chariot routed there finds no market and waits.
+Thebes' own Traders still carry wood to an Athenian Workshop if ordered. A timber pact that fails while Athens are
+refused is Thebes' fault. Commands `Trade` 38-41 (`kTimberAct`), `loan_state` bits 4-5 (`timber_barred` on the bridge).
+
 ## Per seat
 - **Spartan**: aims by hand, so only *friendly* changes anything for his own weapons. His pelt and adamantium sales
   stay open whatever the settings.

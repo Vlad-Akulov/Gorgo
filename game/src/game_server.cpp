@@ -998,6 +998,7 @@ void GameServer::publish() {
             for (int k = 0; k < kRelationRows; ++k) bits = uint16_t(bits | (uint16_t(sim_->stance(a.index, kRelationFactions[k])) << (2 * k)));
             s.relations[row] = bits;
         }
+        s.loan_state = uint8_t((sim_->timber_refused(Faction::Athens) ? 16 : 0) | (sim_->timber_refused(Faction::Merchants) ? 32 : 0));
         for (int i = 0; i < 2; ++i) {
             const Loan& l = sim_->loan(i ? Faction::Athens : Faction::Thebes);
             s.loan_state = uint8_t(s.loan_state | (uint8_t(l.state) << (2 * i)));

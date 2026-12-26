@@ -30,6 +30,13 @@ bool Sim::trade_open(Faction a, Faction b) const {
     return true;
 }
 
+bool Sim::timber_refused(Faction buyer) const {
+    const int bit = buyer == Faction::Athens ? 1 : buyer == Faction::Merchants ? 2 : 0;
+    for (const Player& p : players_)
+        if (p.faction == Faction::Thebes) return (p.timber_refused & bit) != 0;
+    return false;
+}
+
 CommandResult Sim::set_stance(uint8_t player_index, Faction to, Stance want) {
     if (player_index >= players_.size() || uint8_t(want) > uint8_t(Stance::Enemy)) return CommandResult::Invalid;
     Player& p = players_[player_index];

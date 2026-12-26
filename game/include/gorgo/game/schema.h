@@ -245,6 +245,7 @@ struct MatchState {
     // Filled once the match is over, for the result screen: Sparta, Thebes, Athens, the Merchants.
     uint16_t from[4][kKleosSources] = {};  // Kleos by KleosFrom: a side's row adds up to its score
     uint8_t events_won[4] = {};
+    // Bits 4 and 5: Thebes will not sell timber to Athens, to Corinth.
     // Corinth's loans, Thebes then Athens: the LoanState in bits 0-1 and 2-3, what is owed, and seconds left of the offer or term.
     uint8_t loan_state = 0;
     uint8_t loan_owed[2] = {};

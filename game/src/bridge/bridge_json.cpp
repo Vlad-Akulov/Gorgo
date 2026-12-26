@@ -91,6 +91,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::ArmsBought: return "arms_bought";
         case Event::Type::Voyage: return "voyage";
         case Event::Type::Loan: return "loan";
+        case Event::Type::TimberRefused: return "timber_refused";
         case Event::Type::ShrineBlessing: return "blessing";
         case Event::Type::FireSpoils: return "fire_spoils";
         case Event::Type::RiddleAnswered: return "riddle";
@@ -184,6 +185,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         put(s, ",\"pact\":%u,\"pact_done\":%u,\"pact_left\":%u,\"carts\":%u,\"festival\":%u,\"grain_kept\":%u,\"market_first\":%u,\"pact_grain\":%u,\"pact_streak\":%u", unsigned(m.reserved[4] & 0x1f), unsigned(m.reserved[5]),
             unsigned(m.reserved[6]), unsigned(m.reserved[7]), unsigned((m.reserved[4] >> 5) * 15), unsigned((m.reserved[0] >> 2) & 1), unsigned((m.reserved[0] >> 3) & 1), unsigned((m.reserved[0] >> 4) & 1), unsigned((m.reserved[0] >> 5) & 3));
         put(s, ",\"relations\":[%u,%u,%u,%u,%u]", m.relations[0], m.relations[1], m.relations[2], m.relations[3], m.relations[4]);  // schema.h MatchState::relations
+        put(s, ",\"timber_barred\":%u", unsigned((m.loan_state >> 4) & 3));
         put(s, ",\"loans\":[%u,%u,%u,%u,%u,%u]", unsigned(m.loan_state & 3), unsigned(m.loan_owed[0]), unsigned(m.loan_left[0]), unsigned((m.loan_state >> 2) & 3), unsigned(m.loan_owed[1]), unsigned(m.loan_left[1]));
         if (m.phase == 2) {  // where each side's Kleos came from: Sparta, Thebes, Athens, the Merchants
             put(s, ",\"from\":[");

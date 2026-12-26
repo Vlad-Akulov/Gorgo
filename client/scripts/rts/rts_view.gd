@@ -3020,8 +3020,13 @@ func _shut(spot: Vector3) -> bool:
 	for id in ents:
 		var e = ents[id]
 		if not e.own and e.group in ["field", "sawmill"] and e.node.position == spot:
-			return _at_war(_side_of(e))
+			return _at_war(_side_of(e)) or _no_timber(e)
 	return false
+
+## A Theban Sawmill that will not sell to the seat looking.
+func _no_timber(e: Dictionary) -> bool:
+	var bit := 2 if is_merchants() else (1 if athens else 0)
+	return e.group == "sawmill" and int(e.kind) == 4 and _side_of(e) == Net.FACTION_THEBES and int(match_state().get("timber_barred", 0)) & bit != 0
 
 ## Shows that the building (or post, port, shop) at `spot` took the order.
 func _order_flash(spot: Vector3, color: Color) -> void:
@@ -3057,7 +3062,7 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool, 
 		else:
 			hud.toast("Route changed: it works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
 	if stop != null and _shut(stop):
-		hud.toast("Shut to your Traders while you are enemies")
+		hud.toast("Shut to your Traders: you are enemies, or Thebes will not sell you timber")
 		stop = null
 	command(type, Vector2(g.x, g.z), then)
 	# Athens with the Palladium: fighters sent at their buildings or carts go, but hold their blows. Its knell says why.
@@ -3143,6 +3148,11 @@ func disband() -> void:
 	net.send_command({"t": "cmd", "type": "disband", "units": ids})
 
 ## Athens' price of Arms to Thebes (1 fair, 2 dear, 3 none); the server holds the pause between changes.
+## Thebes' say over who buys their timber (kTimberAct in athens.h).
+func timber_sales(act: int) -> void:
+	if net != null:
+		net.send_command({"t": "cmd", "type": "trade", "act": act})
+
 func arms_policy(id: int) -> void:
 	if net != null:
 		net.send_command({"t": "cmd", "type": "trade", "act": 10 + id})
