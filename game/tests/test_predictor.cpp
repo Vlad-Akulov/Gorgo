@@ -88,7 +88,7 @@ TEST(hero_step_matches_the_server_exactly) {
         in.seq = uint32_t(i + 1);
         sim.set_hero_input(0, in);
         sim.tick();
-        hero_step(*map, body, in, dt);
+        hero_step(sim.map(), body, in, dt);
         worst = std::max({worst, distance(body.pos, h.pos), std::fabs(body.z - h.z)});
         dashes += h.dash_left > 0;
         jumps += h.z > 0;

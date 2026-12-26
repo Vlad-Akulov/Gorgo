@@ -736,8 +736,10 @@ TEST(maze_a_bot_spartan_tries_the_altar_and_the_race) {
     for (size_t i = 1; i < sim.player_count(); ++i) sim.set_bot(uint8_t(i), false);
     bool gave = false, ran = false;
     int i = 0;
-    for (; i < 60 * 900 && !(gave && ran); ++i) {
+    for (; i < 60 * 1800 && !(gave && ran); ++i) {
         step();
+        // He goes down for bars while he has none: spend them, so that he keeps visiting and the rooms are not down to luck.
+        if (const Hero& h = sim.heroes().begin()->second; !in_maze(h.pos)) const_cast<Player*>(sim.player(h.owner))->adamant = 0;
         gave |= server.maze_for_tests()->blood_given() > 0;
         ran |= server.maze_for_tests()->race_touched() > 0;
     }

@@ -72,12 +72,13 @@ def block(x, y, z, sx, sy, sz, color, yaw=0.0, bevel=0.06, tilt=0.0, jitter=0.01
     bm.free()
 
 
-def tube(path, radii, color, sides=8, caps=True, flat=1.0):
-    """A round bar along `path` (game axes), its radius running through `radii`."""
+def tube(path, radii, color, sides=8, caps=True, flat=1.0, wide=None):
+    """A round bar along `path` (game axes), its radius running through `radii`. `flat` squashes it; `wide` is the way it
+    stays full width."""
     path = [V(p) for p in path]
     n = len(path)
     pts = []
-    side = None
+    side = None if wide is None else V(wide)
     for i, p in enumerate(path):
         d = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized()
         if side is None:
@@ -490,6 +491,11 @@ def crane():
 
 # ---- the stoa ----------------------------------------------------------------------------------------------------
 
+def under_roof(corners, color):
+    """A solid sheet under a slope's slats, so no roof is looked through from above."""
+    add([at(*c) for c in corners], [[0, 1, 2, 3], [3, 2, 1, 0]], color)
+
+
 def column(x, z, h):
     block(x, 0.33, z, 0.62, 0.14, 0.62, MARBLE, bevel=0.04)
     sides = 20
@@ -554,6 +560,7 @@ def stoa():
     eave, ridge = top + 0.62, top + 1.75
     zm = (zf + zb) / 2 + 0.1
     for edge in (zf + 0.1, zb - 0.05):  # two slopes of overlapping tiles
+        under_roof([(x0 + 0.12, eave, edge), (x1 - 0.12, eave, edge), (x1 - 0.12, ridge, zm), (x0 + 0.12, ridge, zm)], TILE_D)
         rows, across = 6, 26
         for i in range(across):
             x = x0 + 0.1 + (i + 0.5) * (x1 - x0 - 0.2) / across
@@ -561,7 +568,7 @@ def stoa():
                 t0, t1 = j / rows, (j + 1.12) / rows
                 a = V((x, eave + (ridge - eave) * t0 + 0.05, edge + (zm - edge) * t0))
                 b = V((x, eave + (ridge - eave) * min(1.0, t1), edge + (zm - edge) * min(1.0, t1)))
-                tube([a, b], [0.165, 0.14], shade(TILE if (i + j) % 7 else TILE_D, 0.1), sides=6, flat=0.55)
+                tube([a, b], [0.175, 0.16], shade(TILE if (i + j) % 7 else TILE_D, 0.1), sides=6, flat=0.55, wide=(1, 0, 0))
     tube([(x0, ridge + 0.08, zm), (x1, ridge + 0.08, zm)], [0.14], TILE_D, sides=8)
     for sx, out in ((x0 + 0.3, -1), (x1 - 0.3, 1)):  # the gables
         pts = [at(sx, eave - 0.05, zf + 0.25), at(sx, eave - 0.05, zb - 0.2), at(sx, ridge - 0.02, zm)]
@@ -611,12 +618,16 @@ def shack(x, z, w, d, h, yaw, wall, roof, door):
     eave, ridge = h - 0.02, h + rise
     for face in (-1, 1):
         edge = face * (d / 2 + 0.3)
+        wide = place(1, 0, 0) - place(0, 0, 0)  # along the ridge: the slats lie flat on the slope
+        hw = w / 2 + 0.12
+        under_roof([place(-hw, eave, edge * 0.96), place(hw, eave, edge * 0.96), place(hw, ridge - 0.03, 0), place(-hw, ridge - 0.03, 0)],
+                   THATCH_D if roof == "thatch" else TILE_D if roof == "tile" else WOOD_D)
         if roof == "boards":
             n = int((w + 0.4) / 0.34)
             for i in range(n):
                 u = -(w + 0.4) / 2 + (i + 0.5) * (w + 0.4) / n
                 a, b = place(u, eave + R.uniform(-0.03, 0.05), edge + R.uniform(-0.08, 0.08)), place(u, ridge + 0.04, 0)
-                tube([a, b], [0.17, 0.17], shade(GREY if i % 3 else WOOD, 0.14), sides=6, flat=0.3)
+                tube([a, b], [0.185, 0.185], shade(GREY if i % 3 else WOOD, 0.14), sides=6, flat=0.3, wide=wide)
         else:
             across = int((w + 0.4) / (0.2 if roof == "thatch" else 0.3))
             for i in range(across):
@@ -626,9 +637,9 @@ def shack(x, z, w, d, h, yaw, wall, roof, door):
                     a = place(u + R.uniform(-0.03, 0.03), eave + rise * t0 + R.uniform(0.02, 0.09), edge * (1 - t0))
                     b = place(u, eave + rise * t1, edge * (1 - t1))
                     if roof == "thatch":
-                        tube([a, b], [0.13, 0.1], shade(THATCH if (i + j) % 5 else THATCH_D, 0.12), sides=6, flat=0.6)
+                        tube([a, b], [0.14, 0.12], shade(THATCH if (i + j) % 5 else THATCH_D, 0.12), sides=6, flat=0.6, wide=wide)
                     else:
-                        tube([a, b], [0.165, 0.14], shade(TILE if (i * 3 + j) % 5 else TILE_D, 0.14), sides=6, flat=0.55)
+                        tube([a, b], [0.175, 0.16], shade(TILE if (i * 3 + j) % 5 else TILE_D, 0.14), sides=6, flat=0.55, wide=wide)
     tube([place(-w / 2 - 0.3, ridge + 0.07, 0), place(w / 2 + 0.3, ridge + 0.04, 0)], [0.13 if roof == "thatch" else 0.1],
          THATCH_D if roof == "thatch" else WOOD_D, sides=8)
     for sx in (-w / 2 + 0.04, w / 2 - 0.04):  # gables

@@ -6,7 +6,7 @@ extends SceneTree
 const UNDER := 0.25  # metres a drawn thing may stick out of what blocks
 const OVER := 0.25   # metres a shape may reach past the drawing
 ## Where the pieces are too many for boxes to follow: metres allowed instead of UNDER.
-const LOOSE := {"b6": 0.55}
+const LOOSE := {"b6": 0.55, "exchange": 0.45}
 ## Building kind, owner tag (1 Thebes, 4 Athens) for each set of PART rows. Kind 0 is the mine.
 const BUILDINGS := [[1, 1], [2, 4], [3, 1], [3, 4], [4, 1], [5, 1], [6, 1], [8, 1], [9, 1], [10, 1], [11, 1], [12, 1], [12, 4]]
 
@@ -41,6 +41,14 @@ func _initialize() -> void:
 		var rows: Array = parts.get([b[0], athens], parts.get([b[0], 0], []))
 		_compare("b%d %s" % [b[0], look[0]], node, float(look[1]), rows, Footprint.HIGH)
 	_compare("b0 bronze_mine", Models.instance("bronze_mine"), 1.0, parts.get([0, 0], []), Footprint.HIGH)
+	# The fixtures (PART kinds 20 to 25); the den and the fair's stalls are placed by hand.
+	var town: Node3D = load("res://scripts/merchant_town.gd").new()
+	town._ready()  # (it builds itself there, and nothing is running yet to call it)
+	var land: Variant = load("res://scripts/landmarks.gd")
+	var fixtures := {20: ["shrine", Models.instance("altar_shrine")], 21: ["trade post", land.make("post")], 22: ["watch-fire", land.make("beacon")],
+		23: ["riddle stone", Models.built("objective_stone")], 24: ["exchange", town], 25: ["gate", Models.instance("labyrinth_gate_bronze")]}
+	for kind in fixtures:
+		_compare(fixtures[kind][0], fixtures[kind][1], 1.0, parts.get([kind, 0], []), Footprint.HIGH)
 	print("hitboxes: %d failed" % fails)
 	quit(1 if fails > 0 else 0)
 

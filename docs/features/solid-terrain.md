@@ -20,4 +20,8 @@ What you see is what stops you.
 - **A changed or new model:** `client/tests/test_hitboxes.gd` fails when a drawing and its shape are more than 0.25 m
   apart (0.55 m for the Serpent Pit).
 
-Still passable: the Exchange stalls, trade posts, shrines and other small landmarks. Javelins pass between trees as before.
+- **Shrines, trade posts, watch-fires, riddle stones, the Exchange's stalls, Labyrinth doors, a wolf den's rocks and the
+  fair's stalls** are boxes too (`PART` kinds 20 and up), added by the sim each tick and by the client's prediction.
+  Unlike buildings they also stop shots, and a walker slides round them.
+
+Still passable: low and flat things (signs, pots, the moonstone's crater). Javelins pass between trees as before.
