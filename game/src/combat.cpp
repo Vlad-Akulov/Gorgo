@@ -126,6 +126,7 @@ void Sim::launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_p
     p.vz = std::sin(pitch) * speed;
     p.damage = javelin_damage(h.owner) * s.damage_pct / 100 * damage_pct / 100;
     p.from_ground = map_->ground_height(h.pos);
+    p.from = h.pos;
     projectiles_.push_back(p);
     // The hitscan-era Fire event stays: the Argo pocket's disc and the harness read it. Its length is the flat range.
     emit({Event::Type::Fire, h.id, h.owner, h.pos, d, int(std::lround(map_->ray_distance(h.pos, d, javelin_range(h.owner)) * 100.0f))});
@@ -509,7 +510,8 @@ void Sim::tick_projectiles(float dt) {
             for (auto& [id, b] : buildings_) {
                 if (b.hp <= 0 || b.faction != Faction::Thebes || friendly(p.owner, b.owner) || p.z - map_->ground_height(b.pos) > 5.0f) continue;
                 if (distance(b.pos, p.pos) > 2.2f) continue;
-                damage_building(b, p.damage * (100 - tuning::kBuildingArmourPct) / 100, p.owner);
+                if (towers_guard(b, p.from)) emit({Event::Type::Hit, b.id, p.owner, b.pos, {}, kHitGuarded});
+                else damage_building(b, p.damage * (100 - tuning::kBuildingArmourPct) / 100, p.owner);
                 done = true, what = 4;
                 break;
             }

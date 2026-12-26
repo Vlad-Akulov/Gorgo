@@ -448,6 +448,9 @@ public:
     const Relic& relic() const { return relic_; }
     Faction relic_side() const;  // whose it is, carried or enshrined (None: lying free)
     int relic_master() const;                     // the seat whose boon it is now (-1: nobody's)
+    // Seconds until it can first be taken.
+    bool towers_guard(const Building& b, Vec2 from) const;  // a throw from there would do it no harm
+    float relic_wait() const { return std::max(0.0f, std::min(config_.objectives.relic_wake_s, config_.match_seconds * 0.2f) - (config_.match_seconds - seconds_left_)); }
     bool relic_blesses(uint8_t player) const { return relic_master() == int(player); }
     // Athens with the relic: its buildings and carts cannot be harmed, so nobody who picks a target picks them.
     bool sheltered(uint8_t owner) const { return owner < players_.size() && players_[owner].faction == Faction::Athens && relic_blesses(owner); }

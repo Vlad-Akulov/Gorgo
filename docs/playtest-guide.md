@@ -18,6 +18,9 @@ note whatever feels wrong.
 
 ## New since you last played
 
+- **Towers** guard their town: the Spartan's throws harm it only from within 30 m of a tower that can see him. Athens
+  start with two. The Palladium now only heals him (slowly, out of a
+  fight) and cannot be taken for 5 minutes.
 - **The Gods leave a side far behind alone** (40 Kleos behind and last, or under half the lead): no harmful power hurts
   it or is aimed near its town ([who they reach](features/god-reach.md)). Tremors and the other disasters still hit everyone.
 - **Sounds** for the Standard arriving and falling, shrine blessings, riddle stones, old buildings, a fire put out,

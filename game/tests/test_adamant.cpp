@@ -31,6 +31,7 @@ struct Rig {
         c.kleos_goal = 100000;
         c.adamant.ore_dig_s = dig_s;
         c.world_events.enabled = false;  // nothing random: these follow one ore from end to end
+        c.objectives.relic_wake_s = 0;   // in play from the start, as the bot cities' timings here assume
         return c;
     }
     explicit Rig(float dig_s = 6.0f) : sim(arena(), cfg(dig_s)) {

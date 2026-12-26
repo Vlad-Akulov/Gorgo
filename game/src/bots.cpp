@@ -514,7 +514,7 @@ void Bot::break_standards(Sim& sim, uint8_t player) {
 // orders, so that the party's and the bearer's orders are the ones that stand.
 void Bot::seek_relic(Sim& sim, uint8_t player) {
     const Relic& r = sim.relic();
-    if (!r.id || clock_ < next_relic_) return;
+    if (!r.id || sim.relic_wait() > 0 || clock_ < next_relic_) return;
     next_relic_ = clock_ + 1.0;
     auto order = [&](const std::vector<uint32_t>& who, Command::Type type, Vec2 at) {
         if (who.empty()) return;

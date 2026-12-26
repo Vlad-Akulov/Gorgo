@@ -385,6 +385,7 @@ GameServerConfig quiet_game() {  // nothing happens by chance, so what is compar
     GameServerConfig cfg = full_game();
     cfg.sim.world_events.first_s = 100000.0f;
     cfg.sim.objectives.hydra_at = 0;
+    cfg.sim.objectives.relic_wake_s = 0;  // these pick the Palladium up at once
     return cfg;
 }
 }  // namespace
