@@ -899,7 +899,7 @@ func _watch_fires(w: Dictionary) -> void:
 			Sfx.play("event_horn", null, 3.0)
 			_say("ALL THE WATCH-FIRES BURN: only you earn Kleos until one is put out" if f == Net.FACTION_THEBES else "ALL THE WATCH-FIRES BURN: only Thebes earn Kleos until one is put out", Color(1.0, 0.55, 0.2), URGENT)
 		else:
-			Sfx.play("fanfare", null)
+			Sfx.play("lament" if f == Net.FACTION_THEBES else "fanfare", null)  # no cheering for the side that lost it
 			_say("A watch-fire is out: everyone earns Kleos again", Color(1.0, 0.85, 0.45), URGENT)
 	_fires.visible = all
 	if not all:

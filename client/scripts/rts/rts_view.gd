@@ -1622,7 +1622,16 @@ func _on_event(ev) -> void:
 		return
 	if t == "mine_changed":
 		var owner := int(ev.get("b", 0))
-		hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
+		var fire := int(ev.get("value", 0))  # 0 a mine; the watch-fires send the same: 1 lit, 2 put out
+		var theban := int(Net.me_faction) == Net.FACTION_THEBES
+		if fire == 0:
+			hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
+		elif fire == 1:
+			hud.toast("You lit a watch-fire" if theban else "Thebes lit a watch-fire")
+		elif theban:
+			hud.alarm("Your watch-fire is out: bring 4 fighters to light it again")
+		else:
+			hud.toast("A watch-fire was put out")
 		_burst(p, OWN_COLOR if owner == 2 else ENEMY_COLOR, 3.0)
 	elif t == "offering":
 		_tripod(Vector3(p.x - 9.0, _gy(p.x - 9.0, p.z - 11.0), p.z - 11.0))
