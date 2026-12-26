@@ -4,7 +4,7 @@ extends Control
 # prompts (stripping a mine, plant a Standard, respawn), and markers / edge
 # arrows pointing at the nearest Theban mine and the player's own Standards.
 # Numbers match docs/prototype.md: mine strip 4 s alone within 8 m (+3 Kleos),
-# a held Standard +1 Kleos per 4 s, max 2 Standards.
+# a held Standard +1 Kleos per 8 s, max 3 Standards.
 
 const Scenery := preload("res://scripts/scenery.gd")
 const IconText := preload("res://scripts/icon_text.gd")

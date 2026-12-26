@@ -99,7 +99,7 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Minotaur | 10% faster, 3 charges, a wall broken at most every 20 s | Can you dodge it? |
 | Pikemen | 160 hp, 10 damage, 3 silver + 1 Arm | Worth it against the Spartan? |
 | Spartos | two leaps, then splinters; 28 and 20 damage | Readable? |
-| Standard | 40 Drachma; 1 Kleos every 4 s; a foe takes it in 6 s | Can you keep one standing? |
+| Standard | 40 Drachma; 1 Kleos every 8 s; a foe takes it in 6 s | Can you keep one standing? |
 | Palladium | taken from a shrine in 6 s with no keeper within 10 m | Too easy or too hard to steal? |
 | Plague | 70 s; 1 in 3 sick; 2 health a second (Spartan 1); bots refuse a side 40+ Kleos ahead | Is being refused a cure fair? |
 | Olympic truce | 60 s; double sales; 20 Kleos to break, 15 for keeping it | Does anyone ever break it? |

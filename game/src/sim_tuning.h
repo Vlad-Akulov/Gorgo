@@ -126,7 +126,7 @@ inline constexpr float kRespawnShield = 3.0f;    // seconds a respawned hero can
 inline constexpr size_t kPopCap = 80;            // live plus queued Theban units per player
 inline constexpr int kKleosStandardKill = 10;     // to whoever takes one down, any faction
 inline constexpr int kKleosToothFieldKill = 15;
-inline constexpr float kStandardKleosPeriod = 4.0f;
+inline constexpr float kStandardKleosPeriod = 8.0f;
 inline constexpr size_t kMaxCommandUnits = 64;
 // Routes worked out in one tick, so that an army ordered at once does not hold the tick up: the rest get theirs in the
 // next few. One that has waited kPathWaitS is served whatever the count, so nobody is passed over for good.

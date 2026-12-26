@@ -497,7 +497,7 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 	var short := purse < 40
 	var why: String = ["Three of yours stand already" if banners & 3 == 3 else "You need 40 Drachma" if short else "" if open_now else "The shop is closed", "Your Standard is on its way", "Your Standard waits at the dock", "You carry a Standard", "Your Standard lies out there"][at_hand]
 	var flag := _deed("Standard", "flag", "", "40" if at_hand == 0 else "✓", {"title": "Order a Standard", "cost": [["drachma", 40, short]] if at_hand == 0 else [], "why": why,
-		"body": "Lands at the dock 25 s later. Fetch it and plant it with E: 1 Kleos every 4 s while it stands. Plant up to three: with all three up only you earn Kleos. By a mine, a trade post or a town it takes from them too."},
+		"body": "Lands at the dock 25 s later. Fetch it and plant it with E: 1 Kleos every 8 s while it stands. Plant up to three: with all three up only you earn Kleos. By a mine, a trade post or a town it takes from them too."},
 		25, not open_now or at_hand != 0 or banners & 3 == 3 or short)  # weapons.h kStandardItem
 	foot.add_child(flag)
 	_relic_gifts(foot, open_now)
