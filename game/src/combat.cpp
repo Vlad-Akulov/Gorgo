@@ -24,7 +24,7 @@ constexpr float kSlamInto = 1.0f;     // metres of a shove cut short by rock or 
 constexpr float kCrashPerMetre = 12.0f;    // damage per metre of shove the obstacle stopped
 constexpr float kCrashStun = 1.0f;
 constexpr int kShieldFrontPct = 55;
-constexpr float kBurnSeconds = 3.0f, kBurnDps = 6.0f;
+constexpr float kBurnSeconds = tuning::kBurnSeconds, kBurnDps = 6.0f;
 constexpr float kChillSeconds = 3.0f;
 constexpr float kHeavyKnock = 4.0f, kHeavyStun = 0.6f;
 constexpr float kArcRadius = 5.0f;  // how far lightning jumps from the unit struck

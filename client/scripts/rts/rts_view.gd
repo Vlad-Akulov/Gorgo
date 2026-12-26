@@ -8,6 +8,7 @@ extends Node3D
 #
 # World units are metres. Sim (x, y) is Godot (x, 0, y).
 
+const Sites := preload("res://scripts/sites.gd")
 const Relic := preload("res://scripts/relic.gd")
 const Scenery := preload("res://scripts/scenery.gd")
 const Shade := preload("res://scripts/shade.gd")
@@ -1000,6 +1001,8 @@ func _update_trade_marks(w: Dictionary) -> void:
 				elif bk == 8 or bk == 9:  # a flier rides at the height the server gives it
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
+				if bk == 0 or bk == 5:  # a quest's quarry stands bigger
+					(_trade_marks[key] as Node3D).scale = Vector3.ONE * Sites.quarry_size(w, at)
 				_beast_strikes(_trade_marks[key], (int(o[5]) & 2) != 0, bk != 4 and (int(o[6]) & 8) != 0)
 				if (_trade_marks[key] as Node3D).visible and (int(o[5]) & 1) != 0 and int(o[4]) <= 0:
 					_beast_falls(_trade_marks[key])

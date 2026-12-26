@@ -15,7 +15,7 @@ add_library(gorgo_game
     src/trade.cpp src/standard.cpp src/relic.cpp src/holy.cpp src/bot_errands.cpp src/scenery.cpp
     src/world_events.cpp src/kleos_log.cpp
     src/disasters.cpp
-    src/great_works.cpp
+    src/great_works.cpp src/quests.cpp
     src/weapons.cpp
     src/combat.cpp src/rush.cpp
     src/hydra.cpp

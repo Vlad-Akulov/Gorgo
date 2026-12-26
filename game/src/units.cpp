@@ -89,6 +89,7 @@ float Sim::city_pace(const Unit& u) const {
 float Sim::walk_speed(const Unit& u) const {
     const MerchantConfig& m = config_.merchants;
     float base = u.chariot ? m.chariot_speed : stats_of(u.kind).speed;
+    if (is_hired(u.kind) && blessed(u.owner, PactBoon::Pegasus)) base *= float(config_.world_events.pegasus_pct) / 100.0f;
     if (u.chariot && u.limp > 0) base *= 0.5f;
     if (u.ore || u.bar) return base * 0.5f;  // adamantium is heavy: whoever carries it goes at half pace
     if (u.escort) {
@@ -566,7 +567,10 @@ void Sim::tick_unit(Unit& u, float dt) {
                     else if (hero && u.kind == UnitKind::Ballista) launch_at_hero(*hero, u.pos, kBallistaMuzzle, u.owner, blessed(u.owner, PactBoon::SureBolts) ? kSureBoltCode : kBoltCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kBolt.speed, 100, false);
                     else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kStone.speed, 100, true);
                     else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage, 100, true, u.owner);
-                    else if (foe) damage_unit(*foe, beat_damage, u.owner);
+                    else if (foe) {
+                        damage_unit(*foe, beat_damage, u.owner);
+                        if (foe->hp > 0 && blessed(u.owner, PactBoon::Firebrands) && !friendly(u.owner, foe->owner)) foe->burn = tuning::kBurnSeconds, foe->burn_owner = u.owner;
+                    }
                     else damage_building(*building, beat_damage, u.owner);
                 }
                 if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded && !(u.anchored && u.posture == Unit::Posture::Hold)) {  // slower backwards than he is forwards

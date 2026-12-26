@@ -391,8 +391,9 @@ public:
     Vec2 shelter(uint8_t owner, Vec2 from) const;  // the nearest warm spot worth walking to
     int gaze() const;   // Gorgon's eye: 0 shut (or no gaze on), 1 stirring, 2 open
     bool pigs() const;  // Circe's draught has taken hold: everyone above ground is a pig
+    Vec2 quest_stop(PactTask task, int leg) const;    // the places a quest goes by
     Vec2 work_site(PactTask task) const;          // where a great work is done
-    float vow_s(PactTask task) const { return task == PactTask::Sacrifice ? config_.world_events.sacrifice_vow_s : config_.gods.deal_vow_s; }
+    float vow_s(PactTask task) const { return task == PactTask::Sacrifice ? config_.world_events.sacrifice_vow_s : task >= PactTask::NightRaid ? config_.world_events.quest_vow_s : config_.gods.deal_vow_s; }
     bool offer_great_work(uint8_t player);        // the next one the seat has not been offered; false: it has none left
     // Ore laid bare where the Gods cleaved a pass: the first hero or soldier to reach it takes it.
     struct Lode {
@@ -416,13 +417,18 @@ public:
         bool from_gods = false; // the Gods offered it (else the oracle): missing it brings a curse
         float left = 0;         // offer or task time left
         float done = 0;         // of the task's goal
+        uint32_t bearer = 0;    // a quest's carrier, raider or quarry (quests.cpp)
+        Vec2 drop;              // where the carrier was last seen
     };
     struct Blessing {           // a completed pact: its boon lasts the match
         uint32_t row = 0;
         PactTerms terms;
         uint8_t target = 0;
+        float acc = 0;          // a boon that pays by the clock: time towards the next
     };
     const std::vector<Deal>& deals() const { return deals_; }
+    Vec2 deal_site(const Deal& d) const;          // where a great work or a quest is to be gone to now
+    std::optional<Vec2> carried(const Deal& d) const;  // where a quest's prize is being carried
     const std::vector<Blessing>& blessings() const { return blessings_; }
     int deal_progress(const Deal& d) const;
     int boon(uint8_t player, PactBoon boon) const;  // how much of it the seat has won (PactTerms::amount, added up)
@@ -694,6 +700,13 @@ private:
     void nation_turn();
     void tick_great_works(float dt);
     void finish_great_work(const Deal& d);
+    bool quest_open(uint8_t player, PactTask task) const;
+    void begin_quest(Deal& d);
+    void end_quest(const Deal& d);
+    void tick_quest(Deal& d);
+    void tick_quest_boons(float dt);
+    void quarry_down(uint32_t beast, uint8_t attacker);
+    void hunter_heal(uint8_t player);
     void refund(const Unit& u);
     float reach_of(const Unit& u) const;
     std::vector<uint8_t> turn_order_;  // the seats, in the order their turns come round

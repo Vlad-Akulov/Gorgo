@@ -121,6 +121,8 @@ struct Beast {
     uint32_t roams = 0;     // how many places it has picked: seeds the next
     bool chasing = false;
     float raiding = 0;      // seconds since it bit a Worker or a Trader, counted down: soldiers come from farther off
+    float might = 1.0f, size = 1.0f;  // a quest's quarry: times its kind's health, and how much bigger it stands
+    bool quarry = false;    // ... and it is one (quests.cpp)
     bool summoned = false;  // called by the Gods: gone for good when killed
     bool brood = false;     // one of Typhon's runners (typhon.cpp moves it): pays nothing
     uint32_t prey = 0;      // ... whom it runs at
@@ -197,8 +199,8 @@ inline bool beast_arrives(Vec2 from, Vec2 dir, Vec2 him, uint8_t kind, float gir
 // Metres a monster keeps from walls as it moves: less than it is drawn, save for the Hydra.
 inline constexpr float kBeastGirth = 0.6f;
 inline float beast_girth(const Beast& b) { return b.kind == kHydra ? kHydraGirth : kBeastGirth; }
-inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : b.kind == kSpartos || b.kind == kShade || b.kind == kBrood ? 0.6f : 0.9f; }  // as drawn
-inline float beast_height(const Beast& b) { return b.pile > 0 ? 0.7f : b.kind == kCyclops ? 4.4f : b.kind == kHydra ? 3.2f : 2.5f; }  // (a heap of bones is low)  // a throw above this flies over
+inline float beast_radius(const Beast& b) { return b.size * (b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : b.kind == kSpartos || b.kind == kShade || b.kind == kBrood ? 0.6f : 0.9f); }  // as drawn
+inline float beast_height(const Beast& b) { return b.pile > 0 ? 0.7f : b.size * (b.kind == kCyclops ? 4.4f : b.kind == kHydra ? 3.2f : 2.5f); }  // (a heap of bones is low)  // a throw above this flies over
 // High on the wing: no blade reaches it, and neither does anything that bursts on the ground.
 inline bool beast_aloft(const Beast& b) { return beast_flies(b.kind) && b.alt >= 2; }  // (the Spartos uses alt for its stance)
 // Whether a throw passing `rise` metres above the ground under it meets the beast.

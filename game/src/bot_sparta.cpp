@@ -252,7 +252,11 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         const auto nearer = [&](Vec2 pos, uint32_t which) {
             if (const float r = risk(sim, pos, h.pos); r < best && !covered(sim, pos, player)) best = r, spot = pos, id = which;
         };
-        if (d.terms.task == PactTask::Monsters) {
+        if (d.terms.task == PactTask::NightRaid) {
+            return at(Errand::Beacon, sim.deal_site(d), 3.0f, 1), plan;
+        } else if (d.terms.task == PactTask::BoarHunt) {
+            return at(Errand::Beast, sim.deal_site(d), 22.0f, d.bearer), plan;
+        } else if (d.terms.task == PactTask::Monsters) {
             for (const auto& [bid, b] : sim.beasts())
                 if (b.respawn <= 0 && b.hp > 0 && b.kind != kHydra && !in_maze(b.pos)) nearer(b.pos, bid);
             if (id) return at(Errand::Beast, spot, 22.0f, id), plan;

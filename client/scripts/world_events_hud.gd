@@ -705,7 +705,7 @@ func _watch_sites(w: Dictionary) -> void:
 		if _sites_said.has(key):
 			continue
 		if key.begins_with("work"):
-			_say("Your great work's shrine is %s. Hold R: Apollo's arrow points the way" % whereabouts(s.at), Color(1.0, 0.8, 0.35), URGENT)
+			_say("The place for your task is %s. Hold R: Apollo's arrow points the way" % whereabouts(s.at), Color(1.0, 0.8, 0.35), URGENT)
 		elif key.begins_with("star"):
 			_say("The moonstone fell %s. Hold R: Apollo's arrow points to it" % whereabouts(s.at), Color(0.85, 0.92, 1.0), URGENT)
 		elif key.begins_with("fire") and not fires_lit:  # (with all of them lit, the standing line says it)
@@ -762,7 +762,7 @@ func _map_middle() -> Vector2:
 ## All of Thebes' watch-fires burning at once stops everyone else scoring, so every seat is told when it starts, where to
 ## go while it lasts, and when it ends.
 ## A seat is told how its own tasks end, and when another side takes up a great work and when it gets it: some of
-## them are turned on the rest. (Boons number as PactBoon; the great works are 9 to 20.)
+## them are turned on the rest. (Boons number as PactBoon; great works and quests are 9 to 28.)
 const WORKS := {9: ["Hades' Commission", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow the Spartan"],
 	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["Hephaestus' Cyclopes", "two Cyclopes now stand guard for them"],
 	13: ["Atlas' Bargain", "the Spartan's weapons hit twice as hard, at half the health"],
@@ -770,7 +770,11 @@ const WORKS := {9: ["Hades' Commission", "their dead now refund their cost"], 10
 	16: ["Heracles' Nemean Hide", "arrows, slung stones, bolts and fireballs do the Spartan a third of the harm"],
 	17: ["Zeus' Javelins", "lightning bursts where the Spartan's javelins and arrows land, through any shield"],
 	18: ["Ares' Dragon Teeth", "every soldier they kill rises as a shade of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
-	20: ["Hermes' Monopoly", "every sale the cities make now pays them too"]}
+	20: ["Hermes' Monopoly", "every sale the cities make now pays them too"],
+	21: ["Athena's Wooden Horse", "the Spartan does three times the damage to buildings"], 22: ["Artemis' Favour", "every kill heals the Spartan"],
+	23: ["Hephaestus' Necklace", "adamantium now comes to them by itself"], 24: ["Apollo's Walls", "their buildings take half damage"],
+	25: ["Prometheus' Fire", "their soldiers' blows set men alight"], 26: ["Apollo's Tribute", "silver now comes to them by itself"],
+	27: ["Athena's Bridle", "their hired blades move half again as fast"], 28: ["Poseidon's Crown", "their carts take only a third of the harm"]}
 const SURE_BOLTS_SPARTA := "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"
 
 
@@ -807,7 +811,7 @@ func _watch_works(w: Dictionary) -> void:
 		var side := str(SIDES.get(int(p.seat), ""))
 		if state == 1:
 			Sfx.play("great_begun", null, -3.0)
-			_say("%s has taken up a great work: %s" % [side, WORKS[boon][0]], Color(1.0, 0.8, 0.35))
+			_say("%s has taken up a great task: %s" % [side, WORKS[boon][0]], Color(1.0, 0.8, 0.35))
 		else:
 			Sfx.play("great_done", null, -1.0)
 			var effect: String = SURE_BOLTS_SPARTA if boon == 10 and int(Net.me_faction) == Net.FACTION_SPARTA else WORKS[boon][1]

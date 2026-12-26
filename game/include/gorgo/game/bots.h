@@ -170,7 +170,8 @@ private:
     void thebes_shop(Sim& sim, uint8_t player);
     void thebes_build(Sim& sim, uint8_t player);
     void hold_still(Sim& sim, uint8_t player);
-    void do_works(Sim& sim, uint8_t player);  // send who a great work needs to where it is done
+    void do_works(Sim& sim, uint8_t player);
+    void do_quest(Sim& sim, uint8_t player, const Sim::Deal& d);  // send who a great work needs to where it is done
     double next_works_ = 0;
     std::set<uint32_t> work_hands_;               // who it sent
     void task_workers(Sim& sim, uint8_t player);  // send builders to sites and put idle Workers to work

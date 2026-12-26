@@ -60,6 +60,7 @@ inline constexpr uint8_t kObjBanner = 33;
 inline constexpr uint8_t kObjScenery = 34;
 inline constexpr uint8_t kObjFlood = 28;  // ground a river is about to take: x, y = the tile's middle, progress = warning left percent
 inline constexpr uint8_t kObjWork = 29;  // the site of a great work under way: progress = percent done, reserved[0] = PactTask, reserved[1] = the seat
+inline constexpr uint8_t kWorkBearer = 0x80;  // on kObjWork's seat: this row is where a quest's prize is being carried
 inline constexpr uint8_t kObjFire = 30;  // a tile the wildfire has alight
 // Labyrinth: the king's gold (progress = how long he has stood for it, percent; reserved[0] = 1 once taken, 2 while a hero
 // below carries it) and the sown field (progress likewise; reserved[0] = waves beaten, reserved[1] = 1 while one is up).

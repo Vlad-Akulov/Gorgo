@@ -24,6 +24,15 @@ const APOLLO := 2  # Favour::Apollo
 const MINE_M := 14.0  # tuning::kStandardMineM
 
 
+## A quest's great animal stands this much bigger than its kind (WorldEventConfig.quarry_size): it is the one its
+## task's row follows.
+static func quarry_size(w: Dictionary, at: Vector2) -> float:
+	for o in w.get("objectives", []):
+		if int(o[1]) == WORK_KIND and int(o[5]) in [24, 29] and at.distance_to(Vector2(float(o[2]), float(o[3]))) < 1.5:
+			return 1.6
+	return 1.0
+
+
 ## [{key, at, name}] for what `player`, a Spartan, is being sent to now. Watch-fires count only while he has cause to
 ## go to one: a pact to put one out, or all of them burning at once.
 static func spartan(w: Dictionary, player: int) -> Array:
@@ -37,7 +46,7 @@ static func spartan(w: Dictionary, player: int) -> Array:
 		var kind := int(o[1])
 		var at := Vector2(float(o[2]), float(o[3]))
 		if kind == WORK_KIND and int(o[6]) == player:
-			out.append({"key": "work%d" % int(o[0]), "at": at, "name": "your great work's shrine"})
+			out.append({"key": "work%d" % int(o[0]), "at": at, "name": "where your task sends you"})
 		elif kind == BANNER_KIND and int(o[6]) == player and int(o[5]) in [2, 4]:
 			out.append({"key": "banner%d" % int(o[0]), "at": at, "name": "your Standard at the dock" if int(o[5]) == 2 else "your fallen Standard"})
 		elif kind == EVENT_KIND and int(o[5]) == STAR_EVENT:

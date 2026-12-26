@@ -217,7 +217,7 @@ void Sim::tick_objectives(float dt) {
         }
         for (const auto& [hid, h] : heroes_) {  // the Spartan walking into it shoulders it back, so he is never looking out from inside
             const float d = distance(h.pos, b.pos);
-            const float body = beast_kind(b.kind).body;
+            const float body = b.size * beast_kind(b.kind).body;
             if (!h.alive || d >= body || b.rush_left > 0 || b.alt >= 2 || in_maze(h.pos) != in_maze(b.pos)) continue;
             const Vec2 away = d > 0.01f ? normalized(b.pos - h.pos) : Vec2{1, 0};
             b.pos = slide(b.pos, away * std::min(body - d, kBeastYield * dt), beast_girth(b));
@@ -281,7 +281,7 @@ void Sim::tick_objectives(float dt) {
                 const Vec2 out = best > 0.1f ? (b.pos - at) * (1.0f / distance(b.pos, at)) : Vec2{1, 0};
                 target = at + Vec2{out.x * 0.76f - out.y * 0.65f, out.x * 0.65f + out.y * 0.76f} * 5.5f;
             }
-            if (b.kind != kHydra && !beast_flies(b.kind) && best <= std::max(c.beast_reach, (prey && b.kind != 1 ? beast_stand(b.kind) : bk.body) + 0.3f) && b.bite_cd <= 0) {
+            if (b.kind != kHydra && !beast_flies(b.kind) && best <= std::max(c.beast_reach, b.size * (prey && b.kind != 1 ? beast_stand(b.kind) : bk.body) + 0.3f) && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
                 if (prey) hurt_hero(prey->id, bite, 0);  // an animal's kill gives Thebes nothing
                 else bite_unit(b, *meat, bite);
@@ -298,7 +298,7 @@ void Sim::tick_objectives(float dt) {
         const bool recoils = prey && !beast_flies(b.kind) && b.kind != kHydra && b.kind != 1 && best < beast_stand(b.kind) - 0.2f && best > 0.1f &&
                              b.bite_cd > c.beast_bite_period - 0.6f;
         if (recoils) target = b.pos + normalized(b.pos - prey->pos) * 4.0f, speed = 4.0f;
-        const float halt = prey && b.kind != 1 ? beast_stand(b.kind) : bk.body;
+        const float halt = b.size * (prey && b.kind != 1 ? beast_stand(b.kind) : bk.body);
         Vec2 d = target - b.pos;
         float len = length(d);
         // A straight line may end in a mountain, a river or a crag the Gods raised: go round it.
@@ -415,6 +415,8 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
         if (b.kind == kHydra && attacker < players_.size())  // adamantium from its belly, for whoever killed it
             players_[attacker].adamant = std::min(15, players_[attacker].adamant + (players_[attacker].faction == Faction::Sparta ? kHydraBarsHero : kHydraBarsCity));
         pact_progress(attacker, PactTask::Monsters);
+        hunter_heal(attacker);
+        if (b.quarry) quarry_down(id, attacker);
         if (attacker >= players_.size() || players_[attacker].faction != Faction::Sparta) {  // no bounty for a city or Corinth, but the hide sells
             const Faction f = attacker < players_.size() ? players_[attacker].faction : Faction::None;
             if (b.kind != kHydra && (f == Faction::Thebes || f == Faction::Athens || f == Faction::Merchants)) {

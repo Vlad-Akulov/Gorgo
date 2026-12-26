@@ -236,6 +236,7 @@ private:
     uint32_t god_fx_id_ = 0;         // the Gods' lingering-effects entity
     uint32_t prices_id_ = 0;         // the shop's price multipliers (kObjPrices)
     std::map<uint32_t, uint32_t> work_ids_;  // a great work's deal row -> its site's row
+    std::map<uint32_t, uint32_t> bearer_ids_;
     uint32_t star_id_ = 0;           // the Argo's star while one is up
     uint32_t monster_first_id_ = 0;  // entity id of monster 0 (consecutive after it)
 };

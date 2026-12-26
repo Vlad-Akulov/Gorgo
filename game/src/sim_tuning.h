@@ -9,6 +9,7 @@
 #include "gorgo/game/sim.h"
 
 namespace gorgo::game::tuning {
+inline constexpr float kBurnSeconds = 3.0f;  // how long a man burns
 
 inline constexpr float kPi = 3.14159265358979f;
 inline constexpr float kHeroRadius = 0.5f;

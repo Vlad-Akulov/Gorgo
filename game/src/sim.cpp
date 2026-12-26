@@ -1127,6 +1127,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         }
     }
     if (is_spearman(u.kind)) amount = std::max(1, amount * (100 - config_.tannery.armour_pct_per_level * armour_level(u.owner)) / 100);  // leather from the Tannery
+    if (u.kind == UnitKind::Trader && amount > 0 && blessed(u.owner, PactBoon::Crown)) amount = std::max(1, amount * config_.world_events.crown_pct / 100);
     u.hp -= amount;
     u.hurt = 0.15f;
     if (u.chariot && amount > 0 && attacker_player < players_.size()) u.limp = config_.merchants.chariot_limp_s;  // a wounded horse (not plague or cold)
@@ -1161,6 +1162,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         }
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size()) collect_debt(u, attacker_player);
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
+        hunter_heal(attacker_player);
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && is_fighter(u.kind))
             pact_progress(attacker_player, PactTask::Soldiers);
@@ -1199,6 +1201,8 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
         return;
     }
     if (b.kind == BuildingKind::Standard) return;  // not struck down: taken, by holding its ground (standard.cpp)
+    if (amount > 0 && blessed(attacker_player, PactBoon::WoodenHorse)) amount *= config_.world_events.horse_times;
+    if (amount > 0 && blessed(b.owner, PactBoon::AmphionWalls)) amount = std::max(1, amount * config_.world_events.amphion_pct / 100);
     b.hp -= amount;
     b.hurt = 0.15f;
     emit({Event::Type::Hit, b.id, attacker_player, b.pos, {}, amount});
