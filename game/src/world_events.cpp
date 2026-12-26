@@ -30,6 +30,8 @@ int Sim::event_pct(WorldEventKind k) const {
     switch (k) {
         case WorldEventKind::Festival: return c.festival_pct;
         case WorldEventKind::Downpour: return c.downpour_pct;
+        case WorldEventKind::WingedSandals: return c.sandals_pct;
+        case WorldEventKind::Forge: return c.forge_pct;
         case WorldEventKind::MarketDay: return c.market_pct;
         case WorldEventKind::OlympusFavor: return c.favor_pct;
         default: return 100;
@@ -114,7 +116,78 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::BoreasWinter: return c.winter_warn_s + c.winter_s;
         case WorldEventKind::ApolloPlague: return c.plague_warn_s + c.plague_s;
         case WorldEventKind::OlympicTruce: return c.truce_warn_s + c.truce_s;
+        case WorldEventKind::HypnosSleep: return c.sleep_s;
+        case WorldEventKind::WingedSandals: return c.sandals_s;
+        case WorldEventKind::Forge: return c.forge_s;
+        case WorldEventKind::MidasGold: return c.gold_s;
+        case WorldEventKind::GoldenHind: return c.hind_s;
         default: return 0;
+    }
+}
+
+// Midas' gold: a heap at a time near somebody of every side, so each has as much within reach. Whoever walks over one
+// takes it: the Spartan his drachma, the others silver.
+void Sim::tick_gold(WorldEvent& e, float dt) {
+    const WorldEventConfig& c = config_.world_events;
+    std::erase_if(gold_, [&](const Gold& g) {
+        for (auto& [id, h] : heroes_)
+            if (h.alive && !in_maze(h.pos) && distance(h.pos, g.pos) <= c.gold_reach) {
+                pay_spartan(h.owner, c.gold_drachma, 0, "Midas' gold", KleosFrom::Events);
+                emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Sparta), g.pos, {}, 3});
+                return true;
+            }
+        for (const auto& [id, u] : units_) {
+            if (u.hp <= 0 || u.owner >= players_.size() || distance(u.pos, g.pos) > c.gold_reach) continue;
+            players_[u.owner].bronze += double(c.gold_silver);
+            emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(players_[u.owner].faction), g.pos, {}, 3});
+            return true;
+        }
+        return false;
+    });
+    if ((gold_in_ -= dt) > 0) return;
+    gold_in_ = c.gold_every_s;
+    std::vector<Vec2> of(players_.size());
+    std::vector<int> seen(players_.size(), 0);
+    const auto pick = [&](uint8_t owner, Vec2 at) {
+        if (owner < of.size() && !in_maze(at) && world_rand() < 1.0f / float(++seen[owner])) of[owner] = at;
+    };
+    for (const auto& [id, u] : units_) pick(u.owner, u.pos);
+    for (const auto& [id, h] : heroes_)
+        if (h.alive) pick(h.owner, h.pos);
+    for (size_t p = 0; p < of.size(); ++p) {
+        if (!seen[p] || gold_.size() >= size_t(c.gold_max)) continue;
+        const float a = 6.2831853f * world_rand(), far = 10.0f + 8.0f * world_rand();
+        gold_.push_back({map_->nearest_walkable(of[p] + Vec2{std::cos(a), std::sin(a)} * far), new_id()});
+    }
+}
+
+// Artemis' golden deer: it harms nobody. It runs from whoever comes near, stops to graze, and runs again.
+void Sim::tick_hind(float dt) {
+    const WorldEventConfig& c = config_.world_events;
+    for (auto& [id, b] : beasts_) {
+        if (!b.golden || b.hp <= 0) continue;
+        float near = 24.0f;
+        Vec2 from{};
+        bool chased = false;
+        const auto look = [&](Vec2 at) {
+            if (const float d = distance(at, b.pos); d < near && !in_maze(at)) near = d, from = at, chased = true;
+        };
+        for (const auto& [hid, h] : heroes_)
+            if (h.alive) look(h.pos);
+        for (const auto& [uid, u] : units_)
+            if (u.hp > 0) look(u.pos);
+        b.rest -= dt;
+        if (b.rest <= -c.hind_run_s) b.rest = c.hind_graze_s;  // winded: it stands, and can be caught up with
+        b.chasing = chased && b.rest <= 0;
+        if (!b.chasing) continue;
+        const float way = std::atan2(b.pos.y - from.y, b.pos.x - from.x);
+        const float step = c.hind_speed * god_pace(255) * chill_pace(b.chill) * dt;
+        for (const float turn : {0.0f, 0.8f, -0.8f, 1.6f, -1.6f, 2.4f, -2.4f}) {  // round whatever is in the way
+            const Vec2 to = map_->move_and_slide(b.pos, Vec2{std::cos(way + turn), std::sin(way + turn)} * step, kBeastGirth);
+            if (distance(to, b.pos) < step * 0.7f) continue;
+            b.pos = to;
+            break;
+        }
     }
 }
 
@@ -171,6 +244,16 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
     if (world_event_is_disaster(k)) e.total = world_event_length(k);  // never cut short, warning and all
     if (k == WorldEventKind::RestlessDead) raise_dead();
     if (k == WorldEventKind::OlympicTruce) oath_broken_ = 0;
+    if (k == WorldEventKind::MidasGold) gold_in_ = 0;
+    if (k == WorldEventKind::GoldenHind) {
+        Beast b;
+        b.id = new_id();
+        b.kind = 1;  // moves and is struck as a small beast; drawn as the deer
+        b.home = b.pos = e.pos = map_->nearest_walkable({(0.3f + 0.4f * world_rand()) * w, (0.3f + 0.4f * world_rand()) * h});
+        b.hp = c.hind_hp;
+        b.summoned = b.golden = true;
+        beasts_[b.id] = b;
+    }
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
@@ -247,6 +330,17 @@ void Sim::tick_world_events(float dt) {
         if (e.kind == WorldEventKind::BoreasWinter) tick_winter(e, dt);
         if (e.kind == WorldEventKind::ApolloPlague) tick_plague(e, dt);
         if (e.kind == WorldEventKind::OlympicTruce) tick_truce(e);
+        if (e.kind == WorldEventKind::MidasGold) tick_gold(e, dt);
+        if (e.kind == WorldEventKind::GoldenHind) {
+            tick_hind(dt);
+            bool loose = false;
+            for (const auto& [id, b] : beasts_) {
+                if (!b.golden || b.hp <= 0) continue;
+                loose = true;
+                e.pos = b.pos;  // the minimap's star follows it
+            }
+            if (!loose) e.left = std::min(e.left, 0.0f);  // brought down
+        }
         if (e.kind == WorldEventKind::Tremors && e.quakes < c.tremors && e.total - e.left >= float(e.quakes) * e.total / float(std::max(1, c.tremors))) {
             ++e.quakes;
             mark_tremor();
@@ -264,6 +358,8 @@ void Sim::tick_world_events(float dt) {
             for (auto& [id, h] : heroes_) h.sick = false;
         }
         if (it->kind == WorldEventKind::OlympicTruce) end_truce();
+        if (it->kind == WorldEventKind::MidasGold) gold_.clear();
+        if (it->kind == WorldEventKind::GoldenHind) std::erase_if(beasts_, [](const auto& b) { return b.second.golden; });
         if (it->kind == WorldEventKind::BoreasWinter)
             for (auto& [id, h] : heroes_) h.freezing = false;
         if (it->kind == WorldEventKind::CirceDraught || it->kind == WorldEventKind::RestlessDead) end_circe();  // the conjured go

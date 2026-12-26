@@ -380,7 +380,9 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (population(player_index) >= population_cap(player_index) + (elite ? size_t(config_.economy.scarce_elite_room) : 0)) return CommandResult::PopulationCap;
         // Tiered: the Barracks and Pit troops also cost wood (a third of the Bronze price: spears and shields are timber).
         const bool athenian = p.faction == Faction::Athens;
-        const UnitPrice price = price_of(c.kind, athenian);
+        UnitPrice price = price_of(c.kind, athenian);
+        price.silver = price.silver * event_pct(WorldEventKind::Forge) / 100;  // Hephaestus' forge
+        price.wood = price.wood * event_pct(WorldEventKind::Forge) / 100;
         // A Theban buys timber troops with wood, or with one Arm from Athens instead (the Arm is bought first).
         const bool with_arm = !athenian && price.wood > 0 && p.arms > 0 && p.wood < double(price.wood);
         const double wood = with_arm ? 0.0 : double(price.wood);
@@ -1312,6 +1314,7 @@ void Sim::tick_buildings(float dt) {
         if (b.kind == BuildingKind::Tower && b.build_left <= 0) {  // kleos_in doubles as the reload timer
             b.kleos_in -= dt;
             if (b.kleos_in > 0) continue;
+            if (world_event_active(WorldEventKind::HypnosSleep)) { b.heat = 0, b.kleos_in = 0.5f; continue; }  // Hypnos: the watch sleeps
             Hero* target = nullptr;
             float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {

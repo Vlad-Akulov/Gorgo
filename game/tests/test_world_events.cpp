@@ -1002,3 +1002,34 @@ TEST(no_labyrinth_beast_is_ever_above_ground) {
         check();
     }
 }
+
+TEST(the_boons_and_chases_do_what_they_say_and_hurt_nobody) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    sim.tick();
+    const uint32_t man = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().start("thebes") + Vec2{0.0f, 9.0f});
+    sim.start_world_event(WorldEventKind::MidasGold);
+    for (int t = 0; t < 60 * 4; ++t) sim.tick();
+    CHECK(!sim.gold().empty());
+    const size_t beasts = sim.beasts().size();
+    for (int t = 0; t < int(cfg.world_events.gold_s * 60.0f); ++t) sim.tick();
+    CHECK(sim.gold().empty());
+    CHECK(sim.units().count(man));
+
+    sim.start_world_event(WorldEventKind::GoldenHind);
+    CHECK_EQ(sim.beasts().size(), beasts + 1);
+    uint32_t deer = 0;
+    for (const auto& [id, b] : sim.beasts())
+        if (b.golden) deer = id;
+    const int bars = sim.player(1)->adamant;
+    sim.hit_beast_for_tests(deer, 1000, 1);
+    CHECK_EQ(sim.player(1)->adamant, bars + 1);
+    sim.tick();
+    CHECK(!sim.world_event_active(WorldEventKind::GoldenHind));
+    CHECK_EQ(sim.beasts().size(), beasts);
+}
