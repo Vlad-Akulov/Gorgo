@@ -29,8 +29,13 @@ A pact needs both cities not to be enemies; turning enemy while it runs breaks i
 
 ## Bots
 City and Merchant bots are the Spartan's enemy; a city bot turns friend for as long as it wants what the Spartan
-carries, and stops for 30 s if he strikes it. Between themselves they stay neutral until hit. A Theban bot at war with
-Athens sends two Runners after a loaded cart.
+carries, and stops for 30 s if he strikes it. Between themselves, a city or Corinth bot turns on whichever of the other
+two (bot or person) is out in front by 50 Kleos with at least a quarter of the goal, and makes peace once the gap is
+under 20 or someone else has run further. Only the front runner is picked. It does not declare under the Olympic truce,
+or on a city it has a pact running with. At war, up to half its fighters (Corinth: of its hired blades), eight at most,
+go for the enemy's Traders, then a Thebes enemy's mines, then its buildings. A Theban bot shut out by Athens without an
+open war still sends two Runners after a loaded cart. A bot Spartan goes after Corinth's caravans while Corinth leads
+everyone and is 30 ahead of him. Nothing can attack supply ships.
 
 ## Code and wire
 `game/src/relations.cpp`; command type `Stance` (13); `MatchState::relations` (one 16-bit row per faction);
