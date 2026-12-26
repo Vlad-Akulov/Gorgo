@@ -524,6 +524,17 @@ TEST(the_second_great_works_give_walls_a_way_past_death_and_a_lions_hide) {
     CHECK_EQ(guards(), had - 1);
     for (int t = 0; t < int((cfg.world_events.sisyphus_s + 1.0f) * 60.0f); ++t) sim.tick();
     CHECK_EQ(guards(), had);
+    // Once each: the one that came back stays down the second time, and a Cyclops never comes back.
+    uint32_t back = 0, cyclops = sim.spawn_unit_for_tests(2, UnitKind::Guard, sim.map().start("sparta") + Vec2{30.0f, 0.0f});
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == 2 && u.returned) back = id;
+    CHECK(back != 0);
+    sim.make_giant_for_tests(cyclops);
+    const auto before = guards();
+    sim.damage_unit_for_tests(back, 100000, 255);
+    sim.damage_unit_for_tests(cyclops, 100000, 255);
+    for (int t = 0; t < int((cfg.world_events.sisyphus_s + 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK_EQ(guards(), before - 2);
 }
 
 TEST(bots_bring_their_people_in_from_the_cold) {

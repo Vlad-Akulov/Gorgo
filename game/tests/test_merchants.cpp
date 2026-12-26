@@ -136,6 +136,18 @@ TEST(merchants_ships_cost_silver_come_home_with_profit_and_earn_kleos) {
     CHECK_EQ(int(r.purse(r.mc).bronze), 10 + m.ship_pay - m.ship_cost);
 }
 
+TEST(merchants_no_ship_earns_more_than_the_ceiling) {
+    SimConfig c;
+    c.merchants.ship_pay = 500;
+    Rig r(c);
+    const MerchantConfig& m = r.sim.config().merchants;
+    r.purse(r.mc).bronze = 1000;
+    CHECK(r.act(MerchantAction::Ship) == CommandResult::Ok);
+    run(r.sim, m.ship_s + 1);
+    CHECK_EQ(int(r.purse(r.mc).bronze), 1000 + m.ship_profit_max);
+    CHECK_EQ(r.sim.kleos(Faction::Merchants), m.ship_profit_max / m.silver_per_kleos);
+}
+
 TEST(merchants_a_ship_earns_more_when_the_port_was_busy_while_it_was_out) {
     Rig r;
     const MerchantConfig& m = r.sim.config().merchants;

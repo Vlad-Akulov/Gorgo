@@ -17,7 +17,7 @@ costs nothing beyond what was already paid.
 | Thebes | Ares' Sure Bolts | 3 living Brutes walked onto the altar just south of Athens, which takes each one that arrives (deleting or losing a Brute does not count; Delete warns of this while the pact is under way). No time limit (each Brute costs a bar, and bars are rare), offered once Thebes have a Pit | ballistas reach twice as far; their bolts follow the Spartan (a shield or a wall still stops them) |
 
 | Athens | Athena's Long Walls | 6 Arms carried to the shrine farthest from Athens by Workers or Traders | a square of rock rises 40 m round the city, with an 8 m gate in the middle of each side, for good |
-| Corinth | Thanatos in Chains | 100 silver handed over by hired blades at the shrine farthest from the counter | every hired blade of theirs that falls is back at the counter 20 s later (a Cyclops as a Cyclops) |
+| Corinth | Thanatos in Chains | 100 silver handed over by hired blades at the shrine farthest from the counter | every hired blade of theirs that falls is back at the counter 20 s later, once each. A Cyclops never comes back: both works together made an endless stream of them |
 | Sparta | Heracles' Nemean Hide | 6 pelts laid at the shrine farthest from his camp (he has to stay there) | arrows, stones, bolts and fireballs do him a third of the harm. Monsters' blows are unchanged |
 
 Each nation also has a third work whose price is an ordinary task, only bigger:

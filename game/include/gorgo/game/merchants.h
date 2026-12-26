@@ -22,6 +22,9 @@ struct MerchantConfig {
     int ship_good_pay = 10;         // ... and brings this home for each: the same goods Theban Traders would buy at your price
     int ship_share = 2;             // ... and this much more for each good brought to the port while it was out,
     int ship_share_max = 40;        //     up to this (the cities' trade and their own caravans': docs/features/charters.md)
+    // The most one trading ship can earn over its cost, Palladium and all: full holds and a doubled price piled up to
+    // several times an ordinary sailing late in a match.
+    int ship_profit_max = 90;
     float ship_s = 60.0f;
     int max_ships = 2;
     int guard_cost = 70;            // a mercenary for the counter

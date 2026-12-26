@@ -47,7 +47,7 @@ const BOONS := [  # [symbol, name, text]
 	["hounds", "Hephaestus' Cyclopes", "two Cyclopes stand guard for you, each worth five of your blades"],
 	["comet", "Atlas' Bargain", "you give up half your health for good, and your javelins hit twice as hard"],
 	["temple", "Athena's Long Walls", "a wall of rock with four gates rises round your city"],
-	["moon", "Thanatos in Chains", "Death is bound as Sisyphus left him: each hired blade is back at the counter soon after it falls"],
+	["moon", "Thanatos in Chains", "Death is bound as Sisyphus left him: each hired blade comes back once, soon after it falls (never a Cyclops)"],
 	["offering", "Heracles' Nemean Hide", "arrows, stones, bolts and fire do you a third of the harm"],
 	["storm", "Zeus' Javelins", "lightning bursts where every javelin or arrow of yours lands, through any shield"],
 	["pop", "Ares' Dragon Teeth", "every enemy soldier your city kills rises again as a shade that fights for you"],

@@ -13,4 +13,7 @@ nothing to decide for the rest of the match.
 - **On credit.** With no ship at sea and less than 80 Silver, one may still be sent. Its cost comes out of what it brings
   home.
 
-The numbers are guesses (`ship_pay`, `ship_hold`, `ship_good_pay`, `ship_share`, `ship_share_max` in `merchants.h`).
+- **A ceiling.** No trading ship earns more than 90 Silver over its cost (15 Kleos), however full the hold and even
+  with the Palladium. In a real match late ships had reached 188 against about 50 for early ones.
+
+The numbers are guesses (`ship_profit_max`, `ship_pay`, `ship_hold`, `ship_good_pay`, `ship_share`, `ship_share_max` in `merchants.h`).

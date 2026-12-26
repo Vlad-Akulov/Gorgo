@@ -174,7 +174,7 @@ const MERCHANTS := {
 	"tips": [
 		"The Palladium (the relic): send a guard to carry it to the Exchange and your trading gains double. Guard it.",
 		"Under 80 Silver with no ship at sea, one still sails, on credit.",
-		"A ship takes up to 8 warehouse goods, 10 Silver each. Thebes buy the same goods at your price (4).",
+		"A ship takes up to 8 warehouse goods, 10 Silver each. No ship profits more than 90. Thebes buy the same goods at your price (4).",
 		"Guards attack your enemies on sight and can put out watch-fires. Enemy cities get no hired guards or imports.",
 		"Old buildings help: villagers buy your wares, temple ruins and watch-towers earn Silver, the broken gate shelters you.",
 		"Right click a shrine with a chariot to offer Silver for a blessing. Walk a guard or chariot onto the riddle stones 1, 2, 3.",

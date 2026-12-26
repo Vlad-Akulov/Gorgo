@@ -384,11 +384,11 @@ void Sim::end_truce() {
 
 int Sim::sale_pct() const { return event_pct(WorldEventKind::MarketDay) * (truce_on() ? config_.world_events.truce_sale_pct : 100) / 100; }
 
-// ---- Sisyphus: Corinth's hired blades cheat death ----
+// ---- Sisyphus: Corinth's hired blades cheat death, once each. A Cyclops never does: it would come back for ever. ----
 
 void Sim::cheat_death(const Unit& u) {
-    if (u.owner >= players_.size() || !is_hired(u.kind) || !blessed(u.owner, PactBoon::Sisyphus)) return;
-    returns_.push_back({u.owner, u.kind, u.giant, config_.world_events.sisyphus_s});
+    if (u.owner >= players_.size() || !is_hired(u.kind) || u.giant || u.returned || !blessed(u.owner, PactBoon::Sisyphus)) return;
+    returns_.push_back({u.owner, u.kind, config_.world_events.sisyphus_s});
 }
 
 void Sim::tick_returns(float dt) {
@@ -396,8 +396,7 @@ void Sim::tick_returns(float dt) {
         if ((r.left -= dt) > 0 || !shop_.exists()) return false;
         const uint32_t id = spawn_unit(r.owner, r.kind, shop_.pos + Vec2{-4.0f, 0.0f});
         Unit* u = find_unit(id);
-        u->giant = r.giant;
-        if (r.giant) u->hp *= config_.world_events.cyclops_hp_times;
+        u->returned = true;
         emit({Event::Type::UnitSown, id, r.owner, u->pos, {}, int(r.kind)});
         return true;
     });
