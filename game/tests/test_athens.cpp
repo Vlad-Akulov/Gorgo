@@ -1,4 +1,6 @@
 // Athens: the producing RTS seat (athens.h): farms, workers, traders, workshop, arms, and what Thebes buy.
+#include <fstream>
+#include <sstream>
 #include <algorithm>
 #include <map>
 #include <cstdio>
@@ -711,7 +713,7 @@ TEST(a_shieldwall_keeps_pace_with_the_cart_it_walks_with_and_keeps_it_covered) {
     }
 }
 
-TEST(athenian_pikemen_stop_nothing_and_are_weaker_and_dearer_than_the_theban_spearman) {
+TEST(athenian_pikemen_stop_nothing_hit_less_and_are_tougher_and_dearer_than_the_theban_spearman) {
     Rig r;
     uint32_t field = 0;
     for (const auto& [id, b] : r.sim.buildings())
@@ -723,7 +725,8 @@ TEST(athenian_pikemen_stop_nothing_and_are_weaker_and_dearer_than_the_theban_spe
     CHECK(!r.sim.shielded(r.sim.units().at(cart)));
     CHECK(!r.sim.shielded(r.sim.units().at(one)));
     const UnitStats &pike = stats_of(UnitKind::Hoplite), &spear = stats_of(UnitKind::Shieldwall);
-    CHECK_EQ(pike.hp, spear.hp);
+    CHECK_EQ(pike.hp, 160);
+    CHECK(pike.hp > spear.hp);
     CHECK(pike.damage < spear.damage);
     CHECK(pike.cost > spear.cost);
 }
@@ -909,4 +912,17 @@ TEST(athens_the_offering_tripods_silver_can_be_taken_once) {
     sim.tick();
     CHECK(sim.player(sp)->drachma == before + sim.config().scenery.tripod_drachma);
     for (const Site& s : sim.sites()) CHECK(s.kind != SiteKind::Tripod);  // gone once taken
+}
+
+TEST(client_health_bars_measure_every_unit_against_its_real_health) {
+    std::ifstream in(std::string(GORGO_MAPS_DIR) + "/../client/scripts/models.gd");
+    std::string line;
+    while (std::getline(in, line) && line.rfind("const UNIT_HP := [", 0) != 0) {}
+    std::istringstream list(line.substr(std::min(line.size(), line.find('[') + 1)));
+    for (int k = 1; k <= int(UnitKind::Cutthroat); ++k) {
+        int hp = 0;
+        char comma = 0;
+        list >> hp >> comma;
+        CHECK_EQ(hp, stats_of(UnitKind(k)).hp);
+    }
 }

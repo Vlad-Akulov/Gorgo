@@ -222,6 +222,9 @@ static func tint(node: Node, color: Color, amount := 0.35) -> void:
 # ---- which model stands for what ------------------------------------------------
 # Shared by the strategy and first-person views, so a thing looks the same from every seat.
 
+# Full health by unit kind, 1..11: the server's kStats (sim.cpp), which the health bars are measured against. A game test
+# reads this line and fails if the two differ.
+const UNIT_HP := [40, 60, 400, 40, 30, 80, 60, 240, 160, 200, 110]
 const ATHENS_PLAYER := 4  # its player index: the order of add_player in GameServer::reset_match
 const ATHENS_COLOR := Color(0.3, 0.55, 0.95)
 const MERCHANT_PLAYER := 3

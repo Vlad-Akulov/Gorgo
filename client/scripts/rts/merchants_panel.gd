@@ -10,7 +10,7 @@ const SHIP_COST := 80
 const SHIP_PAY := 110       # MerchantConfig in merchants.h, like the two below
 const SHIP_HOLD := 8
 const SHIP_GOOD_PAY := 10
-const GOODS_PRICE := 8      # a good to a Theban Trader at 100%
+const GOODS_PRICE := 8      # a good to a Theban Trader at 100%, in the classic economy; 1 in the scarce one
 const GUARD_COST := 70
 const KNIFE_COST := 40
 const CARAVAN_COST := 40
@@ -146,7 +146,7 @@ func _note_row(b: Button, label: String, body: String, why: String = "") -> void
 func _price_card(g: int) -> Dictionary:
 	var body := "Your price: %d%%. Click raises it, Shift+click lowers it." % _price(g)
 	if g == 3:  # the warehouse's two buyers, side by side
-		body += " Thebes' Traders pay %d Silver a good, and sell it on for their own gain; a ship takes it abroad for %d. Boycott it (B) to keep it for your ships." % [maxi(1, GOODS_PRICE * _price(g) / 100), SHIP_GOOD_PAY]
+		body += " Thebes' Traders pay %d Silver a good, and sell it on for their own gain; a ship takes it abroad for %d. Boycott it (B) to keep it for your ships." % [maxi(1, (1 if view.is_scarce() else GOODS_PRICE) * _price(g) / 100), SHIP_GOOD_PAY]
 	return {"title": GROUPS[g], "key": str(g + 1), "body": body}
 
 func _price(g: int) -> int:

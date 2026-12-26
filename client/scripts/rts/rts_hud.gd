@@ -413,7 +413,7 @@ func rations_card() -> Dictionary:
 
 
 func hire_card() -> Dictionary:
-	return {"title": "Hire a mercenary", "key": "I", "cost": [_silver_cost(120)], "body": HIRE_HELP + "\nShift+I hires a cutthroat.", "why": view.hire_why()}
+	return {"title": "Hire a mercenary", "key": "I", "cost": [_silver_cost(12 if view.is_scarce() else 120)], "body": HIRE_HELP + "\nShift+I hires a cutthroat.", "why": view.hire_why()}
 
 
 func pact_card() -> Dictionary:

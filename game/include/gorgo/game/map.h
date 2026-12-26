@@ -124,6 +124,9 @@ public:
     static void add_building_blocks(std::vector<Block>& out, int kind, bool athens, Vec2 pos);
     // Pushes a circle of `radius` at `p` out of any solid or block it overlaps.
     Vec2 push_out(Vec2 p, float radius) const;
+    // A short way from `from` to `to` (within a dozen metres) past the things the tile routes cannot see: trunks, posts and
+    // fixtures can pocket a wide walker between them. Empty when the straight line is already clear of them, or none is found.
+    std::vector<Vec2> way_round(Vec2 from, Vec2 to, float radius) const;
     // Whether a walker of `radius` there stands in a building. (push_out cannot tell: between two that overlap, each
     // pushes it back into the other and it ends where it began.)
     bool in_block(Vec2 p, float radius) const { return crosses_block(p, p, radius - 0.01f); }

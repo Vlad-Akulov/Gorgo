@@ -444,6 +444,44 @@ Vec2 GameMap::pushed_once(Vec2 p, float radius) const {
     return p;
 }
 
+std::vector<Vec2> GameMap::way_round(Vec2 from, Vec2 to, float radius) const {
+    const auto clear = [&](Vec2 p) { return fits(*this, p, radius) && distance(pushed_once(p, radius - 0.02f), p) < 1e-4f; };
+    const float dist = distance(from, to);
+    bool straight = true;
+    for (float d = 0.4f; d < dist && straight; d += 0.4f) straight = clear(from + (to - from) * (d / dist));
+    if (straight) return {};  // only other walkers are in the way, if anything is
+
+    constexpr int kHalf = 24, kSide = 2 * kHalf + 1;
+    constexpr float kCell = 0.5f;
+    const auto at = [&](int i) { return from + Vec2{float(i % kSide - kHalf) * kCell, float(i / kSide - kHalf) * kCell}; };
+    std::vector<int> parent(size_t(kSide * kSide), -1);
+    std::vector<int> queue{kHalf * kSide + kHalf};
+    parent[size_t(queue[0])] = queue[0];
+    for (size_t head = 0; head < queue.size(); ++head) {  // breadth first: the grid is small and this is rare
+        const int i = queue[head], x = i % kSide, y = i / kSide;
+        if (distance(at(i), to) <= 0.75f) {
+            std::vector<Vec2> way{to};
+            int step = 0;
+            for (int k = i; parent[size_t(k)] != k; k = parent[size_t(k)]) {  // keep only the turns
+                const int move = k - parent[size_t(k)];
+                if (move != step) way.push_back(at(k));
+                step = move;
+            }
+            std::reverse(way.begin(), way.end());
+            return way;
+        }
+        for (const auto [dx, dy] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) {
+            const int nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= kSide || ny >= kSide) continue;
+            const int n = ny * kSide + nx;
+            if (parent[size_t(n)] >= 0 || !clear(at(n)) || (dx && dy && (!clear(at(i + dx)) || !clear(at(i + dy * kSide))))) continue;
+            parent[size_t(n)] = i;
+            queue.push_back(n);
+        }
+    }
+    return {};
+}
+
 // The parts of one thing overlap, so leaving one can lead into the next: go again until nothing moves.
 Vec2 GameMap::push_out(Vec2 p, float radius) const {
     for (int pass = 0; pass < 4; ++pass) {

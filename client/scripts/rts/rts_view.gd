@@ -33,7 +33,7 @@ const GOD_ACTS := {
 	19: "Gaia heaves the earth: a crag is rising", 20: "Achelous looses a river", 21: "Poseidon splits the mountain", 22: "Hecate turns the Labyrinth", 23: "Hades is opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
-const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 240, "unit9": 320, "unit10": 200, "unit11": 110, "farm": 500, "field": 500, "sawmill": 500, "standard": 500, "tower": 600, "hero": 100}
+const MAX_HP := {"farm": 500, "field": 500, "sawmill": 500, "standard": 500, "tower": 600, "hero": 100}
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
@@ -638,7 +638,7 @@ func _on_world(w) -> void:
 		e["owner"] = owner
 		if fresh:
 			Models.dress_unit(e.model, kind, owner)
-		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind] * (5 if giant else 1), int(row[6]))
+		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), Models.UNIT_HP[kind - 1] * (5 if giant else 1), int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var precious := Models.precious(int(row[7]))
 		var order := int(row[7]) & 0x07  # 4: standing, but a Worker with a job or a Trader with a route
@@ -701,6 +701,8 @@ func _on_world(w) -> void:
 		_set_state(e, Vector3(float(row[1]), float(row[3]), float(row[2])), float(row[4]), int(row[6]), MAX_HP.hero, int(row[7]))
 		e.dead = (int(row[7]) & 8) != 0
 		e["owner"] = int(row[9]) if row.size() > 9 else 0
+		if e.dead and e.node.visible and _in_sight(e.node.position):
+			JankyRoll.topple(self, e.anim, null)
 		e.node.visible = not e.dead
 		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, Color(0.8, 0.15, 0.1))
 		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.HERO_STONE) != 0)
@@ -790,6 +792,26 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 
 
 ## A monster's health (the server sends it as a percentage), shown once it has been hurt.
+## A monster seen from above strikes: it draws back while it gathers itself and jabs forward as its jaws close. The
+## sculpted ones move their limbs by the same two words as in the Spartan's view.
+func _beast_strikes(mark: Node3D, biting: bool, winding: bool) -> void:
+	mark.set_meta("beast", true)
+	var model := mark.get_child(0) as Node3D
+	if not model.has_meta("rest"):
+		model.set_meta("rest", model.position)
+	if biting and not bool(mark.get_meta("biting", false)):
+		var t := model.create_tween()
+		t.tween_method(func(k: float) -> void:
+			var jab := sin(PI * k)
+			model.set_meta("lunge", jab)
+			model.position = (model.get_meta("rest") as Vector3) + Vector3(0, 0.5 * jab, -1.2 * jab)
+			model.rotation.x = -0.45 * jab, 0.0, 1.0, 0.4)
+	mark.set_meta("biting", biting)
+	model.set_meta("rear", 1.0 if winding else 0.0)
+
+func _beast_falls(mark: Node3D) -> void:
+	JankyRoll.topple(self, mark, mark.get_node_or_null("Health"))
+
 ## The werewolf's tumble (janky_roll.gd), on the model inside its mark, which has already jumped to where it lands.
 func _roll(mark: Node3D, from: Vector3, rolling: bool) -> void:
 	var begins := rolling and not bool(mark.get_meta("rolling", false)) and from != Vector3.INF
@@ -901,6 +923,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 				elif bk == 8 or bk == 9:  # a flier rides at the height the server gives it
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
+				_beast_strikes(_trade_marks[key], (int(o[5]) & 2) != 0, bk != 4 and (int(o[6]) & 8) != 0)
+				if (_trade_marks[key] as Node3D).visible and (int(o[5]) & 1) != 0 and int(o[4]) <= 0:
+					_beast_falls(_trade_marks[key])
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
 				var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3] if bk == 8 or bk == 9 else 0.0
 				if bk == 4:  # turned by the server, with a bar over each head
@@ -927,6 +952,11 @@ func _update_trade_marks(w: Dictionary) -> void:
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
 			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
 				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "gods_giant")
+				var giant := _trade_marks[key] as Node3D
+				var down := int(o[6]) != 0
+				if down and not bool(giant.get_meta("stomping", false)):
+					JankyRoll.stomp(giant.get_child(0) as Node3D)
+				giant.set_meta("stomping", down)
 			33:  # a Standard not yet planted: at the dock, on his back, or lying where he fell
 				if int(o[5]) != 1:  # (planted: its building row draws it)
 					if not _trade_marks.has(key):
@@ -950,6 +980,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 		live["obj%d" % int(o[0])] = true
 	for k in _trade_marks.keys():  # summoned beasts come and go
 		if k.begins_with("obj") and not live.has(k):
+			var gone := _trade_marks[k] as Node3D
+			if (gone.has_meta("beast") or gone.has_meta("stomping")) and gone.visible and _in_sight(gone.position):
+				_beast_falls(gone)  # a summoned beast is struck off the list as it dies
 			(_trade_marks[k] as Node3D).queue_free()
 			_trade_marks.erase(k)
 	var port = w.get("port", null)
@@ -1291,7 +1324,7 @@ func _ensure(id: int, group: String, kind: int, entity: String, color: Color, ow
 	if group == "unit":
 		model.scale = Vector3.ONE * 1.3  # readable from the strategy camera
 	var anim: UnitAnim = null
-	if group == "unit":
+	if group == "unit" or group == "hero":
 		anim = UnitMotion.make_anim(entity, model)  # walk, attack and death animation around the model
 		node.add_child(anim)
 	else:
@@ -1487,12 +1520,20 @@ func _event_xy(ev: Dictionary) -> Vector3:
 		return Vector3(float(p[0]), 0.8, float(p[1]))
 	return Vector3(float(ev.get("x", 0)), 0.8, float(ev.get("y", 0)))
 
+## A shot that leaves from the Spartan's hand: he is seen to throw it.
+func _hero_throws(from: Vector2) -> void:
+	for id in ents:
+		var e = ents[id]
+		if e.group == "hero" and e.anim != null and from.distance_to(Vector2(e.target.x, e.target.z)) < 2.0:
+			(e.anim as UnitAnim).trigger_attack()
+
 func _on_event(ev) -> void:
 	if not (ev is Dictionary):
 		return
 	var t := str(ev.get("type", ev.get("t", ""))).to_lower()
 	var p := _event_xy(ev)
 	if t == "proj_launch":
+		_hero_throws(Vector2(p.x, p.z))
 		if int(ev.get("b", 0)) == FIRE_CODE:
 			_fireball(ev)
 		return
@@ -1521,6 +1562,8 @@ func _on_event(ev) -> void:
 	elif t.contains("hit"):
 		_burst(p, Color(1, 0.85, 0.4), 0.7)
 	elif t.contains("kill"):
+		if ents.has(int(ev.get("a", 0))):
+			UnitMotion.killed(ents[int(ev.get("a", 0))])
 		_burst(p, Color(1, 0.4, 0.3), 1.6)
 	elif t.contains("plant") or t.contains("standard"):
 		_burst(p, Color(1, 0.3, 0.2), 3.0)
@@ -1705,7 +1748,7 @@ func _process(dt: float) -> void:
 		n.position = n.position.lerp(e.target, k)
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
-		if e.group == "unit":
+		if e.group == "unit" or e.group == "hero":
 			UnitMotion.drive(e, dt, int(e.order), int(e.hp), e.get("tending", false) or (int(e.kind) == 4 and e.get("busy", false) and UnitMotion.at_work(n, _work_sites)))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id) or (e.group == "sawmill" and int(inspected.get("id", 0)) == id)
 		if e.group == "unit" and e.own:

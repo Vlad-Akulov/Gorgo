@@ -941,6 +941,7 @@ TEST(no_labyrinth_beast_is_ever_above_ground) {
     const MazeHost host{1, 0, true};
     sim.set_maze(host.map(), {});
     for (int i = 0; i < 6; ++i) sim.spawn_unit_for_tests(th, UnitKind::Runner, sim.map().start("thebes") + Vec2{float(i) * 2.0f, 6.0f});
+    const uint32_t den = sim.add_maze_beast({kMazeWorldX + 100.0f, 100.0f}, kSpartos);
     const auto check = [&] {
         int above = 0;
         for (const auto& [id, b] : sim.beasts())
@@ -950,6 +951,11 @@ TEST(no_labyrinth_beast_is_ever_above_ground) {
             }
         return above;
     };
+    check();
+    sim.start_world_event(WorldEventKind::PoseidonWrath);  // new rivers set everyone on open ground: not those below
+    for (int i = 0; i < 60 * 120; ++i) sim.tick();
+    CHECK(!sim.tile_edits().empty());
+    CHECK(in_maze(sim.beasts().at(den).pos));
     check();
     for (const WorldEventKind kind : {WorldEventKind::RestlessDead, WorldEventKind::CirceDraught}) {
         const int before = check();

@@ -21,7 +21,7 @@ const UnitStats kStats[] = {
     {80, 5.0f, 0.5f, 0, 1.0f, 0.5f, 70, 4.0f, 3},      // drummer: no attack, its beat speeds and strengthens the units near it
     {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
     {240, 7.5f, 0.5f, 24, 0.9f, 1.0f, 70, 3.0f, 3},    // mercenary (Guard): the Merchants' hired spear. Solid and hits hard
-    {60, 4.5f, 0.55f, 10, 0.9f, 1.6f, 70, 4.5f, 1},    // pikeman (Hoplite): the spearman with a long pike and no shield, hits less hard, costs more (guess)
+    {160, 4.5f, 0.55f, 10, 0.9f, 1.6f, 70, 4.5f, 1},   // pikeman (Hoplite): long pike, no shield, hits less hard than the spearman, tougher and dearer
     {200, 3.0f, 0.9f, 35, 3.5f, 55.0f, 80, 8.0f, 3},    // ballista: slow, outranges his 45 m throw, costs a bar of adamantium (guess)
     {110, 10.0f, 0.4f, 18, 0.55f, 0.6f, 40, 2.0f, 2},  // cutthroat: hired knife, fast and frail, quick strikes (slower than a hero, 12 m/s)
 };

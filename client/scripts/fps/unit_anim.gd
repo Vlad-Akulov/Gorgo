@@ -95,6 +95,10 @@ func _step_hz() -> float:
 	return lerpf(march_hz, run_hz, _chase_amt) if speed_mps <= 0.0 and _walk_amt > 0.01 else _stride_hz()
 
 
+func _step_rate() -> float:
+	return _step_hz()
+
+
 func _apply() -> void:
 	var h := height_m
 	var t := _t + phase
@@ -115,7 +119,8 @@ func _apply() -> void:
 		scl.x += amp * 0.4 * breath
 
 	var f := _step_hz()
-	var ph := TAU * f * t
+	# a march keeps to the shared clock, so a formation steps together
+	var ph := TAU * f * t if state == State.MARCH or state == State.RUN else TAU * (_cycle + phase)
 	if model.has_method("pose"):  # a jointed soldier moves itself; the pivot stays put
 		_pose_jointed(t, ph, w, c)
 		return
@@ -123,7 +128,7 @@ func _apply() -> void:
 		match gait:
 			"biped", "multi_headed":
 				pos.y += absf(sin(ph * 0.5)) * 0.03 * h * bob * w * run
-				rot.z += sin(ph * 0.5) * 0.05 * sway * w * run
+				rot.z += sin(ph * 0.5) * (0.05 if legs.size() == 2 else 0.13) * sway * w * run  # no legs to swing: it waddles
 				rot.x -= lean * c * w
 				if lurch > 0.0:
 					# uneven, dragging step: second harmonic + lagging yaw twist
@@ -148,7 +153,7 @@ func _apply() -> void:
 					rot.x += sin(sh * 0.5) * 0.04 * a
 					pos.y += (0.5 + 0.5 * sin(sh * 0.5)) * 0.03 * h
 			"winged":
-				var fp := TAU * clampf(3.0 / sqrt(h), 0.6, 4.0) * (1.0 + 0.3 * c) * t
+				var fp := TAU * (_flap + phase)
 				pos.y += 0.08 * h + sin(fp) * 0.04 * h * bob
 				rot.z += sin(fp * 0.5) * 0.08 * sway * 2.0
 				rot.x -= lean * c * w
