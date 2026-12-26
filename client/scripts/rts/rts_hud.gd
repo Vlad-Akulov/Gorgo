@@ -181,7 +181,7 @@ func _ready() -> void:
 	fire_tile.visible = false
 	corner.add_child(fire_tile)
 	for tile: Control in [scoring_tile, trade_tile, fire_tile]:
-		tile.add_to_group("top_left")  # the status icons stack below them (status_icons.gd)
+		tile.add_to_group("top_left")  # the status icons carry on the row (status_icons.gd)
 
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()

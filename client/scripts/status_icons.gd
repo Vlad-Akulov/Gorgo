@@ -127,7 +127,6 @@ static func favour_status(favour: int, faction: int, secs: float) -> Dictionary:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	offset_left = 14
-	custom_minimum_size = Vector2(4 * 72, 0)
 	_words = PanelContainer.new()
 	_words.visible = false
 	_words.top_level = true
@@ -178,12 +177,21 @@ func _process(_dt: float) -> void:
 		b.self_modulate = GOOD if s.good else BAD
 		_about[b] = {"title": s.title, "body": s.body}
 		lines.append("%s\n%s" % [s.title, s.body])
-	# Below whatever else holds the top left corner (the Spartan's notes).
+	# In one row with the seat's own tiles in the top left corner, or below the Spartan's notes there. The row wraps
+	# short of the middle of the screen, where an event's icon hangs.
+	var left := 14.0
 	var top := 56.0
 	for c: Control in get_tree().get_nodes_in_group("top_left"):
-		if c.is_visible_in_tree():
+		if not c.is_visible_in_tree():
+			continue
+		if c is IconButton:
+			left = maxf(left, c.get_global_rect().end.x + 4.0)
+			top = c.get_global_rect().position.y
+		else:
 			top = maxf(top, c.get_global_rect().end.y + 6.0)
-	position = Vector2(14, top)
+	position = Vector2(left, top)
+	custom_minimum_size.x = maxf(IconButton.SIDE, get_viewport_rect().size.x * 0.5 - 44.0 - left)
+	size.x = custom_minimum_size.x
 	_words.visible = not lines.is_empty() and Input.is_key_pressed(KEY_ALT)
 	if _words.visible:
 		_words.add_theme_stylebox_override("panel", UiKit.panel_style(0.95))
