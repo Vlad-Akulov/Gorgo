@@ -64,6 +64,13 @@ struct MerchantConfig {
     int import_kleos = 8;
     int import_arms = 4;             // to Thebes, up to what they can hold
     int import_timber = 6;           // to Athens' Workshops
+    // A blockade of the port (docs/features/blockade.md): a rival's fighters stand on it and Corinth earns nothing there.
+    float blockade_radius = 22.0f;   // metres round the port: the quay, the piers and the ground before them
+    int blockade_fighters = 4;       // as many as it takes; the Spartan counts as this many by himself
+    float blockade_take_s = 10.0f;   // held this long before it bites; it is lost in half the time
+    int blockade_lead = 50;          // Corinth this many Kleos ahead of the blockader: Kleos are seized too
+    float blockade_seize_s = 6.0f;
+    int blockade_seize_kleos = 4;
 };
 
 enum class Import : uint8_t { Silver = 0, ArmsForThebes = 1, TimberForAthens = 2 };
@@ -115,6 +122,12 @@ struct MerchantState {
     float ore_due = 0;                           // seconds until the one on the way lands (0: none on the way)
     bool fire_at_dock = false;                   // the sacred fire, not yet picked up (it burns down only once carried)
     float fire_due = 0;                          // seconds until the one on the way lands
+    // The blockade: who is at the port in numbers (a player index, 255 nobody), how long they have held it, and whether it bites.
+    uint8_t blockader = 255;
+    float blockade_held = 0, seize_in = 0;
+    bool blockaded = false;
+    int seized = 0;                              // Kleos taken by the blockade now on
+    uint32_t blockade_row = 0;                   // the entity the views hear of it by
 };
 
 }  // namespace gorgo::game

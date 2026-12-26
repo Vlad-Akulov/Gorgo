@@ -227,6 +227,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             const int load = u.cargo + (caravan ? u.timber : 0);
             if (load <= 0) return true;
             if (world_event_active(WorldEventKind::SeaStorm)) return false;  // the port is shut: wait out the storm
+            if (caravan && blockaded()) return false;  // it waits for the port to be cleared
             if (caravan && decreed()) {  // turned away: it waits for the Decree to lapse
                 if (!u.turned_away)
                     for (Player& p : players_)

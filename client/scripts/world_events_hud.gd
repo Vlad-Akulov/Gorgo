@@ -419,6 +419,29 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Thebes seized a cart's load on the road: escort your Traders", red, URGENT)
 		"relation":
 			_relation(a, int(ev.get("b", 0)), value, f)
+		"blockade":  # the port under blockade (docs/features/blockade.md): a = 1 taking, 2 held, 3 lifted; b = who
+			var theirs := int(ev.get("b", 0)) == f
+			var corinth := f == Net.FACTION_MERCHANTS
+			var them: String = {Net.FACTION_SPARTA: "Sparta", Net.FACTION_THEBES: "Thebes", Net.FACTION_ATHENS: "Athens"}.get(int(ev.get("b", 0)), "A rival")
+			if a == 1:
+				if theirs:
+					_say("Stay on the port for 10 s and you blockade Corinth" if f == Net.FACTION_SPARTA else "Keep 4 fighters or more on the port for 10 s to blockade Corinth", gold)
+				elif corinth:
+					_say("%s are moving on your port: get as many blades there as they have fighters" % them, red, URGENT)
+			elif a == 2:
+				if theirs:
+					_say("The port is blockaded: Corinth earns nothing there, and if 50 Kleos ahead of you they lose 4 to you every 6 s", gold, URGENT)
+				elif corinth:
+					_say("%s blockade your port: your ships wait offshore until you drive them off" % them, red, URGENT)
+				else:
+					_say("%s blockade Corinth's port: no harbour fee while it lasts" % them, gold)
+			elif a == 3:
+				if theirs:
+					_say("Your blockade is over: %d Kleos seized from Corinth" % value, gold)
+				elif corinth:
+					_say("Your port is clear again%s" % (": they seized %d Kleos" % value if value > 0 else ""), gold)
+				else:
+					_say("The blockade of the port is lifted", UiKit.MUTED)
 		"festival":
 			if f == Net.FACTION_MERCHANTS:
 				_say("Your festival is on: every 2 loads the cities bring to the port are a Kleos" if a == 1 else "The festival is over: %d loads were brought" % value, gold)

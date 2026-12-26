@@ -257,8 +257,17 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             defenders(sim, r.pos, kRaidWatchM, keeper) <= kRaidMayStand)
             return at(Errand::Relic, r.pos, 1.5f), plan;
     }
-    // A Corinth running away with the match: hunt its caravans, where no crowd stands by one. (Fighting does the rest.)
     const int corinth = sim.kleos(Faction::Merchants);
+    // A Corinth far ahead and its port thinly held: stand on it, and take their Kleos (docs/features/blockade.md).
+    if (sim.port().exists() && corinth - sim.kleos(Faction::Sparta) >= sim.config().merchants.blockade_lead && corinth >= sim.kleos(Faction::Thebes) &&
+        corinth >= sim.kleos(Faction::Athens) && h.hp * 100 >= sim.hero_max_hp(player) * 60) {
+        uint8_t them = 255;
+        for (size_t i = 0; i < sim.player_count(); ++i)
+            if (sim.player(uint8_t(i))->faction == Faction::Merchants) them = uint8_t(i);
+        if (them != 255 && !sim.friendly(them, player) && !sim.truce_holds(player, them) && defenders(sim, sim.port().pos, sim.config().merchants.blockade_radius, them) < sim.config().merchants.blockade_fighters)
+            return at(Errand::Beacon, sim.port().pos, sim.config().merchants.blockade_radius * 0.5f, 1), plan;
+    }
+    // A Corinth running away with the match: hunt its caravans, where no crowd stands by one. (Fighting does the rest.)
     if (corinth >= sim.kleos(Faction::Sparta) + 30 && corinth >= sim.kleos(Faction::Thebes) && corinth >= sim.kleos(Faction::Athens) && h.hp * 100 >= sim.hero_max_hp(player) * 60) {
         const Unit* cart = nullptr;
         for (const auto& [id, u] : sim.units()) {

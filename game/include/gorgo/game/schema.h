@@ -55,6 +55,8 @@ inline constexpr uint8_t kObjHydraHead = 27;
 // The Spartan's Standards: reserved[0] = 1 planted, else Banner (2 waiting at the dock, 3 carried, 4 fallen),
 // reserved[1] = the seat (a planted one: bits 0-3, and what it holds in bits 4-5, sim.h Claim), progress = percent taken.
 inline constexpr uint8_t kObjBanner = 33;
+// The port under blockade, or being taken: progress = percent taken, reserved[0] = the blockader's Faction, reserved[1] = 1 once it bites.
+inline constexpr uint8_t kObjBlockade = 41;
 // An old building (scenery.cpp): reserved[0] = SiteKind, reserved[1] = seconds of rest left, halved (0 = ready),
 // progress = the player watching from a tower, plus one (0 = none).
 inline constexpr uint8_t kObjScenery = 34;

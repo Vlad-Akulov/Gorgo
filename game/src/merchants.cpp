@@ -54,7 +54,8 @@ void Sim::tick_merchants(float dt) {
     merchant_.guards = guards;
     for (size_t i = 0; i < merchant_.ships.size();) {
         float& left = merchant_.ships[i].left;
-        if ((stillness_left_ <= 0 || gods_spare_side(Faction::Merchants)) && !(decreed() && left <= dt)) left -= dt;  // becalmed, or held off the port by Athens' Decree
+        const bool shut_out = blockaded() && left <= std::max(dt, config_.merchants.ship_s * 0.15f);  // it waits offshore
+        if ((stillness_left_ <= 0 || gods_spare_side(Faction::Merchants)) && !(decreed() && left <= dt) && !shut_out) left -= dt;  // becalmed, or held off the port by Athens' Decree
         if (left > 0) {
             ++i;
             continue;
@@ -204,6 +205,7 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
         }
         case MerchantAction::Festival:
             if (!athens_present()) return CommandResult::Invalid;  // the Grain it wants is Athenian
+            if (blockaded()) return CommandResult::Invalid;
             if (merchant_.festival_left > 0 || merchant_.festival_rest > 0) return CommandResult::OnCooldown;
             if (p.bronze < festival_price()) return CommandResult::CannotAfford;
             p.bronze -= festival_price();
@@ -241,6 +243,7 @@ void Sim::festival_sale(Player& seller, int load) {
     seller.bronze += double(load * config_.trade.port_bronze);
     const int per = std::max(1, config_.merchants.festival_load_per_kleos);
     const int before = merchant_.festival_load / per;
+    if (blockaded()) return;  // the seller is still paid: Corinth is not there to be praised
     merchant_.festival_load += load;
     add_kleos(Faction::Merchants, merchant_.festival_load / per - before, {"festival: a load reached the port", seller.faction}, KleosFrom::Trade);
 }
