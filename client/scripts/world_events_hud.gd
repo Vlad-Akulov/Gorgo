@@ -11,9 +11,10 @@ const NAMES := {
 	12: "THE HECATOMB", 13: "POSEIDON'S TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "ATHENA'S GORGON", 17: "HADES' RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
 	21: "APOLLO'S PLAGUE", 22: "ZEUS' OLYMPIC TRUCE",
 	23: "HYPNOS' SLEEP", 24: "HERMES' SANDALS", 25: "HEPHAESTUS' FORGE", 26: "MIDAS' GOLD", 27: "ARTEMIS' GOLDEN DEER",
+	28: "PANDORA'S JAR", 29: "ARES' BRONZE BULL", 30: "THE GOLDEN FLEECE", 31: "ZEUS' THUNDERBOLT", 32: "ERIS' APPLE",
 }
 const IconButton := preload("res://scripts/ui/icon_button.gd")
-const SYMBOLS := {1: "hounds", 2: "moon", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm", 21: "temple", 22: "offering", 23: "moon", 24: "rain", 25: "temple", 26: "exchange", 27: "hounds"}
+const SYMBOLS := {1: "hounds", 2: "moon", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm", 21: "temple", 22: "offering", 23: "moon", 24: "rain", 25: "temple", 26: "exchange", 27: "hounds", 28: "offering", 29: "hounds", 30: "exchange", 31: "storm", 32: "grain"}
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 5: Color(0.6, 0.7, 1.0),
 	6: Color(0.55, 0.75, 0.95), 8: Color(1.0, 0.9, 0.55), 10: Color(1.0, 0.3, 0.3),
@@ -21,6 +22,7 @@ const COLORS := {
 	15: Color(1.0, 0.6, 0.75), 16: Color(0.75, 0.9, 0.35), 17: Color(0.82, 0.86, 0.8), 18: Color(0.85, 0.45, 0.9), 19: Color(1.0, 0.55, 0.15), 20: Color(0.75, 0.9, 1.0),
 	21: Color(0.7, 0.85, 0.3), 22: Color(0.95, 0.95, 0.8),
 	23: Color(0.6, 0.55, 0.95), 24: Color(0.7, 1.0, 0.85), 25: Color(1.0, 0.65, 0.35), 26: Color(1.0, 0.85, 0.25), 27: Color(1.0, 0.8, 0.3),
+	28: Color(0.9, 0.5, 0.35), 29: Color(0.85, 0.55, 0.3), 30: Color(1.0, 0.88, 0.35), 31: Color(0.65, 0.85, 1.0), 32: Color(0.8, 0.95, 0.35),
 }
 const WHAT := {
 	1: "Wolves roam the open country.",
@@ -46,6 +48,11 @@ const WHAT := {
 	25: "Every unit is raised for half its silver and wood.",
 	26: "Gold is falling: walk over a heap to take it.",
 	27: "A golden deer is loose: whoever brings it down takes a bar of adamantium.",
+	28: "Break the jar for its silver, and a swarm falls on the leader among the others.",
+	29: "The bronze bull charges whoever struck it last, through anything in its way. Lead it where you like.",
+	30: "Pick it up and hold it for half a minute. Kill the carrier and it drops.",
+	31: "Pick it up: in five seconds it strikes the nearest foe, so carry it to the one you want.",
+	32: "Pick it up: the two strongest of the other sides fall on each other.",
 }
 ## What happened, where the line above speaks of an army or of others: said to the lone Spartan.
 const WHAT_SPARTA := {

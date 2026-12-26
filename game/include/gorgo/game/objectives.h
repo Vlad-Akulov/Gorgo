@@ -87,6 +87,8 @@ struct HydraHead {
     uint32_t id = 0;        // its entity on the wire
 };
 
+inline constexpr uint8_t kPrizeHind = 1, kPrizeJar = 2, kPrizeBull = 3, kPrizeSwarm = 4;
+
 struct Beast {
     uint32_t id = 0;
     Vec2 pos, home;
@@ -113,7 +115,8 @@ struct Beast {
     std::vector<Vec2> path; // the way to where it is wandering
     size_t path_index = 0;
     float rest = 0;         // seconds it stands before wandering on
-    bool golden = false;  // Artemis' deer (world_events.h): it harms nobody and runs
+    uint8_t prize = 0;     // a world event's creature or thing (world_events.h): kPrize*
+    uint8_t mad_at = 255;  // the bronze bull: the player who struck it last
     bool feast = false;  // one of Circe's: hunts pigs and nothing else, and goes when the draught wears off
     bool restless = false;  // one of the restless dead (a feast beast too): hunts anyone, pays nothing, crumbles with the event
     float repath_in = 0;

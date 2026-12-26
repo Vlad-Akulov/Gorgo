@@ -53,6 +53,7 @@ TEST(bot_waits_at_a_labyrinth_mouth_until_it_pays) {
     cfg.kleos_goal = 100000;
     cfg.objectives.beast_count = 0;
     cfg.objectives.hydra_at = 0;
+    cfg.world_events.enabled = false;  // nothing random to draw it away
     Sim sim(map, cfg);
     const uint8_t mc = sim.add_player(Faction::Merchants, "m", true);
     sim.begin_match();

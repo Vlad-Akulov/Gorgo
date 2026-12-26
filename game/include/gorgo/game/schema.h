@@ -75,6 +75,7 @@ inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time
 // Labyrinth cue heard at x, y
 inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;
 inline constexpr uint8_t kObjGold = 38;  // a heap of Midas' gold lying on the ground
+inline constexpr uint8_t kObjTreasure = 39;  // a treasure to carry: reserved[0] = 1 fleece, 2 thunderbolt, 3 apple; reserved[1] = 1 while carried
 inline constexpr uint8_t kObjTyphonRock = 37;  // where a mountain he throws will stand: progress = percent of the way, reserved[0] = 1 once in the air
 inline constexpr uint8_t kTyphonStomp = 1, kTyphonBrood = 2, kTyphonRock = 3;
 inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
@@ -137,6 +138,7 @@ inline constexpr uint8_t kUnitSickBit = 0x80;  // over UnitState::faction: it ha
 inline constexpr int kUnitPostureShift = 4;  // ... and its Unit::Posture, two bits
 inline constexpr uint8_t kUnitShadeBit = 0x40;  // ... and it is a shade: a soldier Dragon's Teeth brought up
 inline constexpr uint8_t kWireHind = 13;  // the beast kind sent for Artemis' golden deer
+inline constexpr uint8_t kWireJar = 14, kWireBull = 15;  // ... for Pandora's jar and Ares' bronze bull
 inline constexpr uint8_t kWireShade = 11;       // the beast kind sent for one of the restless dead (objectives.h kShade)
 inline constexpr uint8_t kHeroSickBit = 0x02;  // in HeroState::reserved, beside the bash held
 
