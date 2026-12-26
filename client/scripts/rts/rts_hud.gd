@@ -76,7 +76,6 @@ var hint_label: Label
 const HIRE_HELP := "Pay Corinth for a guard of your own (two at most). They take no room under your population cap: right click a Trader to have them walk with it."
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
-var goal_label: Label   # the objective, shown for the first minute
 var scoring_tile: Button  # Thebes: what earns Kleos besides hunting, and how much it has
 var trade_tile: Button    # both cities: the pact between them and what is on the road
 var fire_tile: Button     # Thebes and Corinth: ore waiting in the forge, and the sacred fire for it
@@ -150,18 +149,6 @@ func _ready() -> void:
 	alarm_label.add_theme_constant_override("outline_size", 8)
 	add_child(alarm_label)
 
-	goal_label = _label("Sell Grain and Arms for Kleos: keep a Farm, a Trader and a Workshop working." if view.athens else "Sow Workers (4) for silver, then hunt the Spartan. Park 4+ fighters at a watch-fire to light it.", 20, Color(1, 0.95, 0.75))
-	goal_label.add_theme_stylebox_override("normal", UiKit.panel_style())  # it sits over the map: give it a backing
-	goal_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	goal_label.position = Vector2(-420, 56)
-	goal_label.custom_minimum_size = Vector2(840, 0)
-	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	goal_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
-	goal_label.add_theme_constant_override("outline_size", 6)
-	goal_label.visible = false  # until the first world says which seat and phase this is
-	goal_label.add_to_group("top_middle")
-	add_child(goal_label)
 
 	# Top left, two symbols: what Thebes score by standing still, and the pact between the cities.
 	var corner := HBoxContainer.new()
@@ -622,7 +609,6 @@ func _refresh() -> void:
 	if not picked.is_empty():
 		field_label.text = "%s %d/4    %s %d" % [IconText.icon("queue"), int(picked.queued), IconText.icon("health"), int(picked.hp)]
 		field_bar.value = picked.progress
-	goal_label.visible = view.side_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
 	_update_trade(m, me)
 	_update_loan()
@@ -853,7 +839,7 @@ func _update_fire_tile() -> void:
 	var road := int(me.get("fire_road", 0)) != 0
 	var burning := left > 0
 	var on_the_way := burning or due > 0 or dock or road
-	fire_tile.visible = not view.athens and not goal_label.visible and not me.is_empty() and (ore > 0 or asked or on_the_way)
+	fire_tile.visible = not view.athens and not me.is_empty() and (ore > 0 or asked or on_the_way)
 	if not fire_tile.visible:
 		return
 	var symbol := "adamant"
@@ -889,7 +875,7 @@ func _update_fire_tile() -> void:
 
 
 func _update_trade(m: Dictionary, me: Dictionary) -> void:
-	trade_tile.visible = view.is_scarce() and view.side_panel == null and not goal_label.visible and not me.is_empty() and int(m.get("phase", 1)) != 2
+	trade_tile.visible = view.is_scarce() and view.side_panel == null and not me.is_empty() and int(m.get("phase", 1)) != 2
 	pact_button.visible = false
 	if not trade_tile.visible:
 		return
@@ -936,7 +922,7 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 
 ## Thebes' standing Kleos (game/include/gorgo/game/trade.h, ThebanGoalsConfig).
 func _update_scoring(m: Dictionary, me: Dictionary) -> void:
-	scoring_tile.visible = not goal_label.visible and view.side_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
+	scoring_tile.visible = view.side_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
 	if not scoring_tile.visible:
 		return
 	var fires := 0

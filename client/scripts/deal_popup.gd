@@ -24,7 +24,7 @@ const TASKS := [  # [symbol, text]
 	["offering", "Apollo: win the blessing of his shrine (%d): a city sends a Trader with an offering, the Spartan stands there"],
 	["flag", "Ares: plant %d Standard by a mine"],
 	["home", "Have Workers or Traders stand at the south-west shrine (lower left of the map) until they have handed over %d wood"],
-	["swords", "Walk %d living Brutes onto the stone altar just south of Athens (top left of the map). The altar takes each one that arrives. Deleted or killed Brutes do NOT count. Raise Brutes at a Pit, 1 adamantium each"],
+	["swords", "Walk %d living Brutes onto the stone altar south of Athens; it takes them. Brutes come from a Pit"],
 	["moon", "Walk %d Pikemen to the shrine farthest from Athens and have them all stand there at once. You keep them"],
 	["storm", "Walk %d hired blades (guards or cutthroats) to the shrine farthest from your counter. The shrine takes each one that arrives, for good"],
 	["offering", "Stand at the shrine farthest from your camp for %d seconds without leaving (hold R to find it)"],

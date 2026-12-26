@@ -15,7 +15,6 @@ const STANDARD_COL := Color(0.45, 0.8, 1.0)
 const ALARM_COL := Color(1.0, 0.3, 0.2)
 
 var camera: Camera3D
-var _objective: Label
 var _prompt: Label
 const SPAWN_PLACES := ["Home", "The port", "The Exchange", "The edge of the map"]  # weapons.h kSpawnItemBase + index
 var _spawn_pick := 0  # the place asked for while fallen, 1..4; 0 = none yet
@@ -96,17 +95,6 @@ func _ready() -> void:
 		_hint_at.clear())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiKit.panel_style(0.72))
-	panel.position = Vector2(14, 64)  # under the standard top bar
-	panel.add_to_group("top_left")  # the status icons stack below it (status_icons.gd)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(panel)
-	_objective = Label.new()
-	_objective.add_theme_font_size_override("font_size", 14)
-	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nStandards: order, fetch, E\nLost? Hold R for the golden arrow\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
-	panel.add_child(_objective)
 	_abilities = Label.new()
 	_abilities.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)  # with the health and Standards below them, at any height
 	_abilities.offset_left = 24
@@ -161,7 +149,6 @@ func _process(dt: float) -> void:
 	_age += dt
 	var hero: Array = Net.local_hero()
 	var below := hero.size() > 2 and MazeView.inside(float(hero[1]))
-	_objective.get_parent().visible = _age < 45.0 and not below and not is_instance_valid(intro)  # the reminder fades; Esc has the full list
 	var w: Dictionary = Net.world
 	var me: Dictionary = w.get("me", {})
 	_mine_valid = false
@@ -280,7 +267,7 @@ func _process(dt: float) -> void:
 			if (int(o[5]) == 0 or (int(o[5]) == 3 and int(o[6]) != 1)) and not MazeView.inside(hp.x):
 				_objs.append([p3, RELIC_COL, "PALLADIUM  %dm" % int(d)])
 	if maze_rows > 0:
-		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for Kleos. Find THE WAY OUT: this visit it holds %s and adamantium. Treasure grows room by room and is yours once you get out: gate (F) keeps it, the way out adds half. Death loses it, a goring spills half. Beware beasts and glowing floors; hallways move behind you." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
+		_maze_goal.text = "LABYRINTH  Shards %d / %d. The way out holds %s and adamantium.\nTreasure is yours once you get out: a gate (F) keeps it, the way out adds half." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
 		var sack := []
 		for k in _carried.size():
 			if int(_carried[k]) > 0:
@@ -343,18 +330,12 @@ func _process(dt: float) -> void:
 			prompt = "Stripping the mine: %.1f / %.0f s" % [secs, RAID_TIME]
 	elif below:
 		pass  # shops, Standards and mines are all up on the surface
-	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
-		prompt = _idle_hint("shop", "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, %s)" % [int(me.get("drachma", 0)), _way(_shop_t)])
 	elif (int(me.get("standards", 0)) >> 2) & 7 == 3:  # one in hand
-		prompt = _idle_hint("standard", "Press E to plant your Standard" + ("   |   mines sit where Theban guards gather" if best != null else ""))
-	elif best != null:
-		prompt = _idle_hint("mine", "Explore for a Theban mine: guards gather around them")
+		prompt = _idle_hint("standard", "Press E to plant your Standard")
 	var haul := []  # what is waiting to be sold: say which way the buyers are
 	if int(me.get("pelts", 0)) > 0: haul.append("pelts")
 	if int(me.get("adamant", 0)) > 0: haul.append("adamantium")
 	if not haul.is_empty() and _shop_valid and _shop_dist > SHOP_REACH and not below and _trader_id == 0:
-		if prompt.begins_with("You have"):
-			prompt = ""  # the haul matters more than spare Drachma, and it goes to the same place
 		var sell := _idle_hint("sell " + ",".join(haul), "Sell your %s at the Exchange (%s) or to a Theban Trader" % [" and ".join(haul), _way(_shop_t)])
 		if sell != "":
 			prompt += ("\n" if prompt != "" else "") + sell
@@ -381,7 +362,9 @@ func _process(dt: float) -> void:
 			if int(safe_from[i]) == 1:
 				who.append(["Thebes", "Athens"][i])
 		if not who.is_empty():
-			prompt += "\nSafe passage from %s: their fighters let you by, and they pay half again" % " and ".join(who)
+			var safe := _idle_hint("safe", "Safe passage from %s: they pay half again" % " and ".join(who))
+			if safe != "":
+				prompt += "\n" + safe
 	if Time.get_ticks_msec() - _sale_at < 3000 and _sale_note != "":
 		prompt += "\n" + _sale_note
 	elif Time.get_ticks_msec() - _sale_at >= 3000:

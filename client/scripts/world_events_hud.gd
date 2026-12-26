@@ -21,51 +21,32 @@ const COLORS := {
 	21: Color(0.7, 0.85, 0.3), 22: Color(0.95, 0.95, 0.8),
 }
 const WHAT := {
-	1: "Ares looses his wolves on the open country.",
-	2: "A piece of Selene's moon, hard as adamant, has broken off and fallen. Whoever claims it takes a bar of adamantium.",
-	3: "Hestia's feast: her hearth burns at every shrine, and they pay double.",
-	5: "Poseidon's storm has shut the port: nothing sells there.",
-	6: "Zeus sends rain: troops and beasts wade, but not the Spartan.",
-	8: "Hermes holds a fair at the port: every sale there pays double.",
-	10: "Hecate reddens the moon: beasts bite harder and pay a double bounty.",
-	12: "A hecatomb: a hundred oxen go up in smoke and Olympus grows strong on it. God powers cost half.",
-	13: "Poseidon shakes the earth: watch for the marked ground and get out of it.",
-	14: "Poseidon splits the land: when the time runs out the marked ground becomes river, for the rest of the match. Cross at the fords.",
-	15: "Circe has poisoned the wells: ten seconds after this began, everyone becomes a pig for twenty seconds and monsters close in to feed. Pigs cannot fight or work, only run.",
-	16: "Athena's curse, the Gorgon, is waking. When the eye above opens, whatever is moving turns to stone.",
-	17: "Hades lets the dead back to where they fell. Shadows stir at the places; in twelve seconds their shades rise and hunt the living for a minute.",
-	18: "Dionysus pours for everyone: in ten seconds all are drunk for forty-five, staggering and swinging at whoever stands beside them, friend or foe.",
-	19: "Fire has been stolen: in ten seconds the woods catch. It spreads, sparks fly near your people, and what burns is bare for the rest of the match.",
-	20: "The north wind is coming: in twelve seconds, whoever is away from a building or a shrine freezes, for a minute.",
-	21: "Apollo's arrows carry sickness: in ten seconds one in three of every side, and the Spartan, begin to waste away. Only another faction cures them, at a building of theirs (or Corinth's counter, or the Spartan's camp), and only while that faction holds you a friend (` sets it). The host earns Kleos.",
-	22: "Zeus calls the Games: in ten seconds every weapon hangs for a minute and sales at the port and the posts pay double. Nothing attacks on its own. Whoever strikes anyway pays Kleos to the struck and loses the protection; those who keep the oath are rewarded at the end.",
+	1: "Wolves roam the open country.",
+	2: "A piece of the moon has fallen: whoever claims it takes a bar of adamantium.",
+	3: "Every shrine pays double.",
+	5: "The port is shut: nothing sells there.",
+	6: "Troops and beasts wade through the rain. The Spartan does not.",
+	8: "Every sale at the port pays double.",
+	10: "Beasts bite harder and pay a double bounty.",
+	12: "God powers cost half.",
+	13: "The earth shakes: get off the marked ground.",
+	14: "The marked ground will become river for good. Cross at the fords.",
+	15: "In ten seconds everyone is a pig for twenty: run from the monsters.",
+	16: "When the eye above opens, whatever is moving turns to stone.",
+	17: "In twelve seconds the dead rise where they fell and hunt the living for a minute.",
+	18: "In ten seconds everyone is drunk and swings at whoever stands beside them.",
+	19: "In ten seconds the woods catch fire. What burns stays bare.",
+	20: "In twelve seconds, whoever is away from a building or a shrine freezes.",
+	21: "A plague in ten seconds. Only a friend's building cures you (` sets friends).",
+	22: "In ten seconds, a minute's truce: sales pay double, and whoever strikes pays Kleos.",
 }
 ## What happened, where the line above speaks of an army or of others: said to the lone Spartan.
 const WHAT_SPARTA := {
-	6: "Zeus sends rain: troops and beasts wade, but you do not.",
-	19: "Fire has been stolen: in ten seconds the woods catch. It spreads, sparks fly near you, and what burns is bare for the rest of the match.",
-	21: "Apollo's arrows carry sickness: in ten seconds you, and one in three of every army, begin to waste away. Only another faction cures you, at a building of theirs or Corinth's counter, and only while they hold you a friend (` sets it). The host earns Kleos.",
+	6: "Troops and beasts wade through the rain. You do not.",
 }
-## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
+## A key the cities and Corinth need during an event.
 const TIPS := {
-	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten chariots and Traders; the Gods can rouse them further.", "Hold your Traders close; Pikemen can guard the road."],
-	2: ["Be first to the crater: a bar of adamantium, Drachma and Kleos.", "Hold the crater with three units, no hero and no Athenians: a bar and silver.", "Sell to whoever wins it.", "Hold the crater with three units, no hero and no Thebans: a bar and silver."],
-	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Watch who takes them: they will have money to spend.", "The hero will be busy at the shrines: a safe time to move Grain."],
-	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and chariots cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
-	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "Everyone wades: expect slow roads.", "Your Traders wade: guard them from the Spartan."],
-	8: ["Sell at the port, or ambush the road to it.", "Run your Traders to the port, under guard.", "The port road is crowded: a fine place to strike.", "Run your Traders to the port, under guard."],
-	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "Guard your chariots from the beasts.", "Keep your Traders away from beasts."],
-	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "The gods strike more often now: stay spread out.", "Spread your people: powers come cheap."],
-	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "Keep your guards out of marked ground.", "Move workers and Traders out of marked ground."],
-	14: ["Pick your side of the river now. A ford is the only way over, and every soldier must use one too.", "Get your army to the side you want it on. Fords are where your Traders can be ambushed.", "Your chariots must go round by the fords: guard them there.", "Get your people to the side you want them on. Guard the fords."],
-	15: ["As a pig you can only run and jump. Keep moving until it wears off.", "Keep your pigs moving away from the monsters. Standing still gets them eaten.", "Run your chariots' pigs from the monsters.", "Keep your pigs moving away from the monsters. Standing still gets them eaten."],
-	16: ["Stand still while the eye is open. Looking around is safe.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders.", "When the eye stirs, select your guards and press S.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders."],
-	17: ["They are slow and you are not. A javelin or two puts one down.", "Pull your Workers and Traders back to your fighters before the shades rise.", "Your chariots outrun the shades: keep them moving.", "Pull your villagers and Traders back to your fighters before the shades rise."],
-	18: ["Your feet wander. Their soldiers are beating each other: a good time to pick off the hurt.", "Spread your people out: only those standing apart are safe.", "Spread your guards out: only those standing apart are safe.", "Spread your people out: only those standing apart are safe."],
-	19: ["Watch where you step. The woods you hid in will be gone.", "Move your people off any burning ground, and off the woods.", "Keep your chariots out of the woods.", "Move your people off any burning ground, and off the woods."],
-	20: ["Stay by a shrine or a building until it passes.", "Bring your people home, or to a shrine, before it strikes.", "Bring chariots and guards to the counter: a chariot left running its route can freeze.", "Bring your people home, or to a shrine, before it strikes."],
-	21: ["If you sicken, find a faction that holds you a friend and stand by their building.", "Make a friend (`), then walk your sick (tinted green) to their building. Theirs may come to yours.", "Make a friend (`) of a city, then send sick chariots (tinted green) to its building; or host theirs at your counter.", "Make a friend (`), then walk your sick (tinted green) to their building. Theirs may come to yours."],
-	22: ["Sell while it pays double. A javelin now costs you Kleos, and frees every hand against you.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big.", "Run your chariots: everything pays double. An attack order breaks the oath.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big."],
+	16: "Select your people and press S when the eye stirs.",
 }
 
 const TRUCE_KEPT_KLEOS := 15  # WorldEventConfig::truce_kept_kleos
@@ -340,20 +321,9 @@ func _on_cue(ev: Dictionary) -> void:
 						text += ": they slip past your markup and embargo"
 						against_me = true
 			_say(text, red if against_me else gold)
-		"grain_delivered":
-			if mine:
-				_sale("grain", "Your Trader brought %d Grain to the Workshop", value)
 		"grain_sold":
 			if mine:
 				_sale("grain_sold", "A Theban chariot bought Grain: +%d silver", value)
-		"kleos_goal":  # Thebes scored for growing: buildings and Brutes are news, the rest shows in the score
-			if a >= 100 or a == 3 or a == 10:
-				var what: String = {102: "a Tooth field", 103: "a Tower", 104: "a Sawmill", 105: "a Barracks", 106: "a Pit", 109: "a Tannery", 111: "a Forge", 112: "a Library", 3: "a Brute", 10: "a Ballista"}.get(a, "a building")
-				var points := "%s%s" % [str(value / 2), ".5" if value % 2 == 1 else ""]
-				if f == Net.FACTION_THEBES:
-					_say("%s: +%s Kleos" % [what.substr(2), points], gold)
-				else:
-					_say("Thebes raise %s: +%s Kleos" % [what, points], UiKit.MUTED)
 		"timber_sold":
 			if mine:
 				_sale("timber", "Athens bought your timber: +%d silver", value)
@@ -362,8 +332,6 @@ func _on_cue(ev: Dictionary) -> void:
 		"rations_in":
 			if mine:
 				_say("Grain is in: your people heal for %d s" % value, gold)
-			elif f == Net.FACTION_ATHENS:
-				_sale("rations", "Thebes are eating your Grain", 0)
 		"guard_hired":
 			if value < 0 and f == Net.FACTION_MERCHANTS:
 				_say("A city paid one of your blades to change sides", gold)
@@ -491,8 +459,6 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Tannery: a spare hide became a shield (+1 Arm)", gold)
 			elif mine:
 				_say("Tannery: your spearmen have %s" % ("thicker leather (less damage)" if value % 2 == 1 else "marching sandals (faster)"), gold)
-			elif f == Net.FACTION_SPARTA and value > 0:
-				_say("A Tannery has armed a city's spearmen", red)
 		"raided":
 			if mine:
 				_say(raid_line(f, int(ev.get("dx", 0)), value), red, URGENT)
@@ -988,13 +954,13 @@ func _refresh() -> void:
 		_icon.set_key("Alt" if spartan else "")
 		_icon.set_badge("%d s" % int(o[6]))
 		_icon.self_modulate = (COLORS[kind] as Color).lightened(0.3)
-		var tip := str((TIPS[kind] as Array)[_seat_group()])
+		var tip := str(TIPS.get(kind, "")) if not spartan else ""
 		var body: String = WHAT_SPARTA[kind] if spartan and WHAT_SPARTA.has(kind) else WHAT[kind]
 		if spartan and kind == Sites.STAR_EVENT:
 			body += " It fell %s: hold R and Apollo's arrow points to it." % whereabouts(Vector2(float(o[2]), float(o[3])))
 		elif spartan and kind in [5, 8] and Net.world.get("port", null) is Dictionary:
 			body += " The port lies %s." % _which_way(Vector2(float(Net.world.port.x), float(Net.world.port.y)))
-		if not Net.get_meta("argo", false):  # the advice is for seats out in the world
+		if tip != "" and not Net.get_meta("argo", false):  # the advice is for seats out in the world
 			body += "\n\n" + tip
 		_about = {"title": str(NAMES[kind]).capitalize(), "body": body}
 		break
