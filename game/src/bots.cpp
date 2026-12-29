@@ -321,7 +321,7 @@ void Bot::war_party(Sim& sim, uint8_t player) {
     std::sort(free.begin(), free.end());
     // (A blockade needs numbers to take and to keep: more go, even from a small army.)
     const size_t want = blockading ? std::min(kParty + 4, std::max((fighters + 1) / 2, std::min<size_t>(fighters, size_t(sim.config().merchants.blockade_fighters) + 2)))
-                                   : std::min(kParty, (fighters + 1) / 2);
+                                   : mine == Faction::Merchants ? (fighters + 1) / 2 : std::min(kParty, (fighters + 1) / 2);  // (Corinth's horde has no cap)
     for (size_t i = 0; i < free.size() && war_party_.size() < want; ++i) {
         const uint32_t id = free[i].second;
         war_party_.insert(id), dispatched_.insert(id);
@@ -1231,7 +1231,7 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     // a new one comes before anything else the silver could buy, or ships and blades eat it for minutes on end.
     if (caravan_needed(sim, player) && !act(MerchantAction::Caravan)) return;
     // A pact to raise caravans or guards is met by raising them, whatever the till holds.
-    constexpr int kBotBlades = 4;  // the seat can hire without end: the bot keeps a small band and its silver
+    constexpr int kBotBlades = 24;  // the seat can hire without end: the bot stops at a horde it can still steer
     if (pact_wants(sim, player, PactTask::Raise) && sim.merchant().guards < kBotBlades)
         act(MerchantAction::Guard, 1.0f);  // (a cutthroat: the cheaper)
     if (sim.shop().till >= 150 && sim.merchant().guards < 3 && act(MerchantAction::Guard, sim.merchant().guards == 1 ? 1.0f : 0.0f)) return;
@@ -1248,7 +1248,7 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         act(MerchantAction::Import, sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? 1.0f : 2.0f);
     if (earns) act(MerchantAction::Ship);
     if (earns && sim.player(player)->bronze >= sim.festival_price() + 100) act(MerchantAction::Festival);  // Silver to spare
-    if (earns && sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
+    if (earns && sim.player(player)->bronze >= sim.config().merchants.ship_cost) act(MerchantAction::Caravan);  // before the horde takes the spare  // a caravan or two keep the posts and the port busy
     // Raw ore: ship one in while there is a Craftsman to take it, and sell the bar it makes to whoever can pay.
     if (sim.craftsman() && sim.merchant().ore_at_dock == 0 && sim.player(player)->adamant < 2 && sim.player(player)->bronze >= sim.config().adamant.ore_price + 40)
         act(MerchantAction::Ore);
@@ -1266,6 +1266,9 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         const float first = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? 1.0f : 2.0f;
         if (!act(MerchantAction::SellBar, first)) act(MerchantAction::SellBar, 3.0f - first);
     }
+    // The horde: whatever is left over a ship's price goes on blades, two knives to each spear.
+    if (const int n = sim.merchant().guards; n < kBotBlades && sim.player(player)->bronze >= sim.config().merchants.ship_cost + sim.config().merchants.guard_cost)
+        act(MerchantAction::Guard, n % 3 == 2 ? 0.0f : 1.0f);
     route_caravans(sim, player);
 }
 

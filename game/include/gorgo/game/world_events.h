@@ -187,7 +187,7 @@ struct WorldEventConfig {
     int sacrifice_brutes = 3;
     int muster_pikes = 4;          // Athens: this many Pikemen at the far shrine at once
     int muster_speed_pct = 135;    // ...and then everyone of theirs walks this fast
-    int tithe_guards = 3;          // Corinth: hired blades given up for two Cyclopes
+    int tithe_guards = 12;         // Corinth: hired blades given up for two Cyclopes
     int cyclops_hp_times = 5, cyclops_hit_times = 3;
     // Zeus' Javelins, Dragon's Teeth, Demeter's Bounty, Hermes' Monopoly: their tasks are ordinary pact tasks.
     int thunder_kills = 6;         // Sparta: beasts or monsters slain
