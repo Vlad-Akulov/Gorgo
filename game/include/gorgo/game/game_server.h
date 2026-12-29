@@ -88,6 +88,10 @@ struct GameServerConfig {
     int monster_hero_kill_kleos_pct = 100;
 };
 
+// The rules every real match is played by, for --pace quick, standard or long. gorgo_server and gorgo_sim both use it, so
+// simulated matches are the same game. False: not a pace.
+bool apply_match_rules(GameServerConfig& config, const std::string& pace, bool classic_economy = false);
+
 class GameServer {
 public:
     GameServer(net::Transport& transport, std::shared_ptr<const GameMap> map, const GameServerConfig& config);
@@ -102,6 +106,12 @@ public:
     void close();
     // The debug Kleos record of the current match, written once into config.kleos_log_dir ("" = off, or nothing to write).
     void save_kleos_log_once();
+
+    // One tick with bots in every seat and nothing sent to anybody: a match as fast as the processor goes (gorgo_sim).
+    // Starts the match on the first call. False once it is over; it is never reset.
+    bool step_headless();
+    const std::vector<Event>& headless_events() const { return tick_events_; }  // what happened in that tick
+    uint32_t match_seed() const { return match_seed_; }
 
     const Sim& sim() const { return *sim_; }
     Sim& sim_for_tests() { return *sim_; }
@@ -174,6 +184,7 @@ private:
     void drop_client(uint16_t client, net::DisconnectReason reason);
     void send_seats(uint16_t client);
     void step();
+    void advance();  // bots, monsters, the Sim and the other layers: everything in a tick but telling the clients
     void step_monsters();
     void publish();
     void send_snapshots();

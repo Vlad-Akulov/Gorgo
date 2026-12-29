@@ -11,3 +11,4 @@ client/**/*.uid
 gorgo_viewer.html
 maps/generated/
 kleos-logs/
+sim-results/

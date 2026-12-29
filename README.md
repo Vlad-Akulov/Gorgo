@@ -32,6 +32,8 @@ cd Gorgo
 .\tools\play.bat                        # or: .\tools\play.bat -Join 192.168.1.20
 ```
 
+`.\tools\sim.bat` plays AI-only matches on every core and draws what happened ([docs/features/mass-sim.md](docs/features/mass-sim.md)).
+
 **Linux and macOS:** you need CMake 3.20+, a C++20 compiler and [Godot 4.5](https://godotengine.org/download) (set `GODOT` if it is not on
 your path as `godot`).
 

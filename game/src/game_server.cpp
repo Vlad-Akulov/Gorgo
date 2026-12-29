@@ -303,7 +303,7 @@ void GameServer::handle_messages(uint16_t client) {
         if (peer.player != kNone || peer.spectator) writer_->on_ack(client, m);
 }
 
-void GameServer::step() {
+void GameServer::advance() {
     if (sim_->phase() == kPhaseRunning)
         for (uint8_t i = 0; i < seats_.size(); ++i)
             if (!seats_[i].human() && sim_->player(i)->bot && (config_.gods_bot || sim_->player(i)->faction != Faction::Gods)) {
@@ -317,9 +317,34 @@ void GameServer::step() {
     pocket_events(fresh, sim_->take_bashes());
     pocket_tick();
     maze_tick();
+}
+
+void GameServer::step() {
+    advance();
     publish();
     send_snapshots();
     send_events();
+}
+
+bool GameServer::step_headless() {
+    if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
+    tick_events_.clear();
+    advance();
+    return sim_->phase() == kPhaseRunning;
+}
+
+bool apply_match_rules(GameServerConfig& cfg, const std::string& pace, bool classic_economy) {
+    // One setting for the length of a match: the Kleos goal and the clock scale together (earn rates are the same, so a longer
+    // match is a bigger goal). quick = the old test pace (180 Kleos, 15 min), standard = 2x, long = 3x.
+    if (pace == "quick") cfg.sim.kleos_goal = 180, cfg.sim.match_seconds = 900.0f;
+    else if (pace == "long") cfg.sim.kleos_goal = 540, cfg.sim.match_seconds = 2100.0f;
+    else if (pace == "standard") cfg.sim.kleos_goal = 360, cfg.sim.match_seconds = 1500.0f;
+    else return false;
+    cfg.sim.world_events.take_turns = true;  // the nations are offered pacts in turn
+    cfg.sim.economy.tiered = !classic_economy;  // wood, sawmills and blueprints (docs/prototype.md)
+    cfg.sim.economy.scarce = !classic_economy;  // small prices and a slow start (docs/features/scarce-economy.md)
+    cfg.sim.neutral_start = true;  // nobody is at war until they say so or are hit (docs/features/relations.md)
+    return true;
 }
 
 // Monsters think at 20 Hz of match time. They hunt living heroes (not on respawn protection) and Theban units, and
