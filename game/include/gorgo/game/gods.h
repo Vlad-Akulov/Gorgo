@@ -157,7 +157,7 @@ inline constexpr TaskPrice kTaskPrices[] = {
     {Faction::Thebes, PactTask::Standards, 120, 2},  {Faction::Thebes, PactTask::Raise, 10, 18},
     {Faction::Athens, PactTask::Raise, 10, 18},      {Faction::Athens, PactTask::Cargo, 5, 28},
     {Faction::Athens, PactTask::ArmsForged, 14, 10},  {Faction::Merchants, PactTask::Cargo, 4, 35},
-    {Faction::Merchants, PactTask::Raise, 20, 6},
+    {Faction::Merchants, PactTask::Raise, 2, 40},  // (blades are cheap: a quarter of a city's recruit and less)
     {Faction::Thebes, PactTask::Relic, 2.5f, 60},     {Faction::Thebes, PactTask::Riddle, 130, 1},
     {Faction::Thebes, PactTask::Visit, 40, 3},        {Faction::Thebes, PactTask::Apollo, 115, 1},
     {Faction::Athens, PactTask::Relic, 2.5f, 60},     {Faction::Athens, PactTask::Riddle, 130, 1},

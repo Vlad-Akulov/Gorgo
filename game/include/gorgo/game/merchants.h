@@ -27,8 +27,8 @@ struct MerchantConfig {
     int ship_profit_max = 90;
     float ship_s = 60.0f;
     int max_ships = 2;
-    int guard_cost = 70;            // a mercenary for the counter
-    int cutthroat_cost = 40;
+    int guard_cost = 18;            // a mercenary for the counter: cheap, so Corinth can raise a horde of poor fighters
+    int cutthroat_cost = 10;
     // Mercenaries and cutthroats together. Silver is meant to be the only limit: this is the ceiling that keeps a
     // snapshot within one datagram to the client (under 60000 bytes), far past what a match can pay for.
     int max_guards = 200;
@@ -46,7 +46,7 @@ struct MerchantConfig {
     int goods_buy_silver = 3;
     int goods_sell_bronze = 8;
     int warehouse_cap = 120;
-    int caravan_cost = 40;          // Silver: a caravan is a Trader unit the merchants own (it runs the posts and the port by itself)
+    int caravan_cost = 10;          // Silver: a caravan is a Trader unit the merchants own (it runs the posts and the port by itself)
     int max_caravans = 3;
     // The caravans are chariots (docs/features/chariots.md). The Spartan runs at 12 m/s: he catches one while it loads,
     // or slows it with a hit.

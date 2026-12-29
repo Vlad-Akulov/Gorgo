@@ -54,6 +54,7 @@ TEST(bot_waits_at_a_labyrinth_mouth_until_it_pays) {
     cfg.objectives.beast_count = 0;
     cfg.objectives.hydra_at = 0;
     cfg.world_events.enabled = false;  // nothing random to draw it away
+    cfg.gods.oracle_pacts = false;     // ... nor a pact that sends it to the old buildings instead
     Sim sim(map, cfg);
     const uint8_t mc = sim.add_player(Faction::Merchants, "m", true);
     sim.begin_match();

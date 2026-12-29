@@ -23,7 +23,7 @@ std::shared_ptr<const GameMap> arena() {
 struct Rig {
     Sim sim;
     uint8_t th = 0, at = 0, me = 0;
-    static SimConfig cfg(float dig_s, bool fires) {
+    static SimConfig cfg(float dig_s, bool fires, bool relic) {
         SimConfig c;
         if (!fires) c.trade.beacons.count = 0;
         c.economy.scarce = true;
@@ -32,10 +32,10 @@ struct Rig {
         c.kleos_goal = 100000;
         c.adamant.ore_dig_s = dig_s;
         c.world_events.enabled = false;  // nothing random: these follow one ore from end to end
-        c.objectives.relic_wake_s = 0;   // in play from the start, as the bot cities' timings here assume
+        c.objectives.relic_wake_s = relic ? 0.0f : 100000.0f;  // in play from the start, as most bot timings here assume
         return c;
     }
-    explicit Rig(float dig_s = 6.0f, bool fires = true) : sim(arena(), cfg(dig_s, fires)) {
+    explicit Rig(float dig_s = 6.0f, bool fires = true, bool relic = true) : sim(arena(), cfg(dig_s, fires, relic)) {
         th = sim.add_player(Faction::Thebes, "t", false);
         at = sim.add_player(Faction::Athens, "a", false);
         me = sim.add_player(Faction::Merchants, "m", false);
@@ -317,7 +317,8 @@ TEST(thebes_request_for_the_fire_goes_with_the_forge) {
 }
 
 TEST(bots_run_the_sacred_fire) {
-    Rig r(60.0f, false);  // no watch-fires: with all three lit Corinth goes to war over them, which shuts the route (test_fires.cpp)
+    // No watch-fires, and no Palladium: a bot Corinth with a horde goes to war over either, which shuts the route.
+    Rig r(60.0f, false, false);
     raise_forge(r);  // (when a bot raises its own turns on how the whole match ran; the route is what is tested here)
     Bot thebes(2), corinth(4);
     int smelted = 0, home = 0;

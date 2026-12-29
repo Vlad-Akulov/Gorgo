@@ -401,7 +401,8 @@ TEST(athens_corinth_and_sparta_pay_for_their_great_works) {
     std::vector<uint32_t> pikes, blades;
     const Vec2 muster = sim.work_site(PactTask::Muster), tithe = sim.work_site(PactTask::Tithe);
     for (int i = 0; i < 4; ++i) pikes.push_back(sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, muster + Vec2{float(i), 0.0f}));
-    for (int i = 0; i < 3; ++i) blades.push_back(sim.spawn_unit_for_tests(2, UnitKind::Guard, tithe + Vec2{float(i), 0.0f}));
+    for (int i = 0; i < cfg.world_events.tithe_guards; ++i) blades.push_back(sim.spawn_unit_for_tests(2, UnitKind::Guard, tithe + Vec2{float(i % 4), float(i / 4)}));
+    sim.tick();  // taken at once: the Spartan's site can be the same shrine, and a dozen blades would cut him down
     for (int t = 0; t < int((float(cfg.world_events.blood_s) + 1.0f) * 60.0f); ++t) {
         sim.place_hero_for_tests(hero, sim.work_site(PactTask::BloodPrice));
         sim.tick();

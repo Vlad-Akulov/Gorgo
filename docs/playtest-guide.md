@@ -86,7 +86,7 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Gorgon's gaze | eye open 2.5 s in every 13.5, stone 20 s (Spartan 10 s), 4 s warning | Enough warning to stop? |
 | Revel / restless dead | 45 s / 60 s, at most half your units lost | Fun, or a tax? |
 | Poseidon's rivers | 16 m wide, a ford every 13 tiles, for good | Does it spoil your side of the map? |
-| Great works | 50 wood; 3 Brutes; 4 Pikemen; 3 hired blades; half the Spartan's health | Would you pay it? |
+| Great works | 50 wood; 3 Brutes; 4 Pikemen; 12 hired blades; half the Spartan's health | Would you pay it? |
 | Second great works | 6 Arms (walls); 100 silver (each hired blade comes back once, never a Cyclops); 6 pelts (thrown things do a third) | Too strong? |
 | Wildfire / winter | 6 health a second in the flames; cold takes 2 a second (Spartan 1) | Fair warning? |
 | Third great works | 6 kills; 14 people raised; 24 or 30 cargo delivered | Does any of them end the match? |
