@@ -71,6 +71,7 @@ private:
     void flee_flames(Sim& sim, uint8_t player);  // Prometheus: step off the burning ground
     double next_flight_ = 0, next_huddle_ = 0;
     void think_sparta(Sim& sim, uint8_t player);
+    void fighting_retreat(Sim& sim, uint8_t player, const Hero& h, Vec2 way, HeroInput& in);
     void walk_maze(Sim& sim, uint8_t player, const Hero& h);
     std::optional<MazeSight> sight_;
     bool below_ = false, going_below_ = false;  // in the Labyrinth; pressed Use at a mouth to get there
@@ -96,6 +97,7 @@ private:
     void break_fires(Sim& sim, uint8_t player);
     void break_standards(Sim& sim, uint8_t player);
     void seek_relic(Sim& sim, uint8_t player);
+    double fires_since_ = -1;  // when all the watch-fires were last found lit (-1: they are not)
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
     static bool pact_wants(const Sim& sim, uint8_t player, PactTask task);  // it has a pact under way for this

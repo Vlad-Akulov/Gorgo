@@ -168,7 +168,7 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
     for (const auto& [id, u] : sim.units())
         if (u.owner == player && u.kind == UnitKind::Trader && u.hp > 0) cart = id;
     for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || !is_hired(u.kind) || u.hp <= 0 || u.escort || !cart) continue;
+        if (u.owner != player || !is_hired(u.kind) || u.hp <= 0 || u.escort || !cart || fire_party_.count(id)) continue;
         Command c;
         c.type = Command::Type::Escort;
         c.building = cart;
@@ -665,8 +665,9 @@ void Bot::seek_relic(Sim& sim, uint8_t player) {
 }
 
 // With all the watch-fires lit only Thebes earn, so putting one out comes before everything else for Athens and Corinth:
-// war on Thebes if need be, and every fighter but a small home guard to the fire that is cheapest to take. They set out
-// only in enough strength to win, and one beaten off gathers and tries again.
+// war on Thebes if need be, and every fighter but a small home guard to the fire that is cheapest to take. An unguarded
+// fire is worth a single fighter. A guarded one they first try in enough strength to win; if the fires have burned a while
+// and that strength has not come, they go with what they have, home guard and all.
 void Bot::break_fires(Sim& sim, uint8_t player) {
     if (clock_ < next_fire_) return;
     next_fire_ = clock_ + 1.0;
@@ -693,6 +694,7 @@ void Bot::break_fires(Sim& sim, uint8_t player) {
     if (!sim.all_fires_lit() || thebes == 255 || sim.truce_holds(player, thebes)) {
         stand_down();
         fire_target_ = 0;
+        fires_since_ = -1;
         // The peace afterwards, held to for a little so that the last blows of the fight do not start it again.
         if (fire_war_) fire_war_ = false, peace_until_ = clock_ + 20.0;
         if (clock_ < peace_until_ && war_ != Faction::Thebes && thebes != 255) sim.set_stance(player, Faction::Thebes, Stance::Neutral);
@@ -713,21 +715,25 @@ void Bot::break_fires(Sim& sim, uint8_t player) {
     if (!target) return;
     fire_target_ = target->id;
     const int held = guards(target->pos);
+    if (fires_since_ < 0) fires_since_ = clock_;
+    constexpr double kPatienceS = 40.0;
+    constexpr size_t kLeastBand = 3;  // against guards, never fewer
+    const bool desperate = clock_ - fires_since_ > kPatienceS;
     std::vector<std::pair<float, uint32_t>> free;
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.hp <= 0 || u.stone > 0 || !is_fighter(u.kind) || u.kind == UnitKind::Drummer) continue;
-        if (is_hired(u.kind) != (mine == Faction::Merchants) || fire_party_.count(id) || id == sim.relic().bearer || id == hand_) continue;
+        if ((mine == Faction::Merchants && !is_hired(u.kind)) || fire_party_.count(id) || id == sim.relic().bearer || id == hand_) continue;
         free.emplace_back(distance(u.pos, home), id);
     }
     std::sort(free.begin(), free.end());
-    const size_t keep = fire_party_.empty() ? (mine == Faction::Merchants ? 1u : 2u) : 0u;  // left at home, the nearest of them
+    const size_t keep = !fire_party_.empty() || held == 0 || desperate ? 0u : (mine == Faction::Merchants ? 1u : 2u);  // left at home, the nearest of them
     const size_t spare = free.size() > keep ? free.size() - keep : 0;
-    const size_t need = size_t(std::max(3, held + held / 2 + 2));
-    // Corinth buys the blades it is short of.
-    if (mine == Faction::Merchants && fire_party_.size() + spare < need) {
+    const size_t need = held == 0 ? 1u : desperate ? kLeastBand : size_t(std::max(3, held + held / 2 + 2));
+    // Short of fighters: Corinth buys blades, and Athens hires one of Corinth's.
+    if (fire_party_.size() + spare < std::max(need, kLeastBand)) {
         Command hire;
         hire.type = Command::Type::Trade;
-        hire.building = uint32_t(MerchantAction::Guard);
+        hire.building = mine == Faction::Merchants ? uint32_t(MerchantAction::Guard) : kHireGuardAct;
         hire.target = {1.0f, 0.0f};  // cutthroats: the cheaper
         sim.command(player, hire);
     }

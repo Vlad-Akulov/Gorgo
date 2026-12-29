@@ -123,6 +123,34 @@ TEST(bot_spartan_puts_a_fire_out_when_all_burn) {
     CHECK(!sim.all_fires_lit());
 }
 
+TEST(bot_city_sends_a_lone_fighter_to_an_unguarded_fire) {
+    Rig r;
+    r.light_all();
+    const Vec2 home = r.sim.map().start("athens");
+    r.sim.spawn_unit_for_tests(r.at, UnitKind::Hoplite, home);
+    Bot bot(3);
+    play(r.sim, bot, r.at, 90);
+    CHECK(!r.sim.all_fires_lit());
+}
+
+TEST(peace_from_the_one_who_started_it_ends_an_enmity_that_blows_made) {
+    Rig r;
+    CHECK(r.sim.set_stance(r.at, Faction::Thebes, Stance::Neutral) == CommandResult::Ok);
+    r.sim.set_stance(r.th, Faction::Athens, Stance::Neutral);
+    CHECK(r.sim.set_stance(r.at, Faction::Thebes, Stance::Enemy) == CommandResult::Ok);
+    r.stand(r.at, UnitKind::Hoplite, 0);
+    r.stand(r.th, UnitKind::Shieldwall, 0);
+    r.run(6);
+    CHECK(r.sim.stance(r.th, Faction::Athens) == Stance::Enemy);  // struck while neutral
+    r.sim.set_stance(r.at, Faction::Thebes, Stance::Neutral);
+    CHECK(r.sim.stance(r.th, Faction::Athens) == Stance::Neutral);
+    CHECK(r.sim.trade_open(Faction::Athens, Faction::Thebes));
+    r.sim.set_stance(r.th, Faction::Athens, Stance::Enemy);  // chosen: it stays
+    r.sim.set_stance(r.at, Faction::Thebes, Stance::Enemy);
+    r.sim.set_stance(r.at, Faction::Thebes, Stance::Neutral);
+    CHECK(r.sim.stance(r.th, Faction::Athens) == Stance::Enemy);
+}
+
 TEST(a_crew_bigger_than_four_lights_and_douses_a_fire_faster) {
     const auto seconds = [](bool douse, int hands) {
         Rig r;

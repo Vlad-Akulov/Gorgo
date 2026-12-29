@@ -10,6 +10,11 @@ seat's settings are public (the panel shows what each faction holds toward you).
 | Neutral | They hold fire. When that faction hits something of yours, you turn enemy by yourself. A Standard counts against the cities, not the Merchants. |
 | Friendly | They never attack, and your weapons and powers pass that faction by. If it hits you, you are warned and nothing changes. |
 
+**Peace.** An enemy you gained only by being hit goes back to neutral when the other side drops the war (a bot making
+peace puts your side at peace too, so trade reopens by itself). One you chose yourself stays until you change it.
+
+A bot that declares war on you says why where it shows: to put out your watch-fires, or because you are far ahead.
+
 ## What it replaced
 | Old control | Now |
 |---|---|

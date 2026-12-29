@@ -284,3 +284,42 @@ TEST(bots_a_spartan_fleeing_a_crowd_does_not_stick_on_the_shore) {
     CHECK(shores >= 4);
     CHECK_EQ(stuck, 0);
 }
+
+TEST(bots_a_spartan_running_from_a_crowd_dashes_and_throws_back_at_it) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    SimConfig cfg;
+    cfg.match_seconds = 900.0f;
+    cfg.economy.tiered = cfg.economy.scarce = true;
+    Sim sim(map, cfg);
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", true), th = sim.add_player(Faction::Thebes, "t", true);
+    sim.begin_match();
+    const Hero& h = sim.heroes().begin()->second;
+    const Vec2 start = h.pos, toward = normalized(map->start("thebes") - start);
+    std::vector<uint32_t> runners;
+    for (int i = 0; i < 8; ++i)
+        runners.push_back(sim.spawn_unit_for_tests(th, UnitKind::Runner, map->nearest_walkable(start + toward * 11.0f + Vec2{-toward.y, toward.x} * float(i - 4))));
+    Bot bot(0);
+    int dashing = 0, lost = 0;
+    for (int i = 0; i < 8 * 60; ++i) {
+        const_cast<Hero&>(h).hp = sim.hero_max_hp(sp);
+        Command c;
+        c.type = Command::Type::AttackMove;
+        c.units = runners;
+        c.target = h.pos;
+        if (i % 30 == 0) sim.command(th, c);
+        bot.think(sim, sp), sim.tick();
+        dashing += h.dash_left > 0;
+    }
+    int hurt = 0;
+    for (uint32_t id : runners) {
+        const auto u = sim.units().find(id);
+        if (u == sim.units().end()) ++lost;
+        else hurt += u->second.hp < stats_of(UnitKind::Runner).hp;
+    }
+    std::fprintf(stderr, "retreat: %d ticks dashing, %d runners lost, %d hurt\n", dashing, lost, hurt);
+    CHECK(dashing > 20);       // more than one dash
+    CHECK(lost + hurt >= 3);  // and he did not only run
+}

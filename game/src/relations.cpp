@@ -41,9 +41,19 @@ CommandResult Sim::set_stance(uint8_t player_index, Faction to, Stance want) {
     if (player_index >= players_.size() || uint8_t(want) > uint8_t(Stance::Enemy)) return CommandResult::Invalid;
     Player& p = players_[player_index];
     if (to == p.faction || std::none_of(players_.begin(), players_.end(), [&](const Player& q) { return q.faction == to; })) return CommandResult::Invalid;
+    p.by_blow &= uint16_t(~(1u << size_t(to)));  // chosen now, whatever it was before
     if (p.toward[size_t(to)] == want) return CommandResult::Ok;
+    const bool peace = p.toward[size_t(to)] == Stance::Enemy;
     p.toward[size_t(to)] = want;
     emit({Event::Type::Stance, uint32_t(p.faction), uint32_t(to), {}, {}, int(want)});
+    // Peace ends what the war started: whoever became an enemy only by being hit goes back to neutral with it.
+    for (Player& q : players_) {
+        if (!peace || q.faction != to || !(q.by_blow & (1u << size_t(p.faction)))) continue;
+        q.by_blow &= uint16_t(~(1u << size_t(p.faction)));
+        if (q.toward[size_t(p.faction)] != Stance::Enemy) continue;
+        q.toward[size_t(p.faction)] = Stance::Neutral;
+        emit({Event::Type::Stance, uint32_t(q.faction), uint32_t(p.faction), {}, {}, int(Stance::Neutral)});
+    }
     return CommandResult::Ok;
 }
 
@@ -59,6 +69,7 @@ void Sim::provoke(uint8_t victim, uint8_t attacker) {
     Stance& s = p.toward[size_t(who)];
     if (s == Stance::Neutral) {
         s = Stance::Enemy;
+        p.by_blow |= uint16_t(1u << size_t(who));
         emit({Event::Type::Stance, uint32_t(p.faction), uint32_t(who), {}, {}, int(Stance::Enemy) | kStanceByBlow});
     } else if (s == Stance::Friendly && p.wronged < kConductBrokenS - kWarnEveryS) {
         p.wronged = kConductBrokenS;
