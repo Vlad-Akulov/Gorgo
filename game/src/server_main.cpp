@@ -102,20 +102,11 @@ int main(int argc, char** argv) {
     // Match seeds follow from this one. Left fixed, every restart of the server replayed the same first match: the same
     // weapons on sale, the same Labyrinth and monster routes. It also told a client that stayed open that nothing had changed.
     cfg.base_seed = uint32_t(net::secure_random_u64());
-    // One setting for the length of a match: the Kleos goal and the clock scale together (earn rates are the same, so a longer
-    // match is a bigger goal). quick = the old test pace (180 Kleos, 15 min), standard = 2x, long = 3x.
-    if (pace == "quick") cfg.sim.kleos_goal = 180, cfg.sim.match_seconds = 900.0f;
-    else if (pace == "long") cfg.sim.kleos_goal = 540, cfg.sim.match_seconds = 2100.0f;
-    else if (pace == "standard") cfg.sim.kleos_goal = 360, cfg.sim.match_seconds = 1500.0f;
-    else {
+    if (!apply_match_rules(cfg, pace, classic_economy)) {
         std::fprintf(stderr, "--pace must be quick, standard or long\n");
         return 2;
     }
     if (match_seconds > 0) cfg.sim.match_seconds = float(match_seconds);
-    cfg.sim.world_events.take_turns = true;  // the nations are offered pacts in turn
-    cfg.sim.economy.tiered = !classic_economy;  // wood, sawmills and blueprints (docs/prototype.md)
-    cfg.sim.economy.scarce = !classic_economy;  // small prices and a slow start (docs/features/scarce-economy.md)
-    cfg.sim.neutral_start = true;  // nobody is at war until they say so or are hit (docs/features/relations.md)
     cfg.gods_bot = !no_gods_bot;
     if (!monsters_path.empty()) {  // roaming monsters from a map's `monsters` list; the map must share the sim map's frame
         cfg.monsters = MonsterHost::load(monsters_path, behavior_dir, &err);

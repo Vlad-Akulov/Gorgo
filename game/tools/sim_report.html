@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gorgo simulated matches</title>
+<style>
+:root { --surface:#fff; --card:#fff; --text:#191919; --muted:#666; --grid:#e6e6e6; --s0:#257de0; --s1:#f47230; --s2:#00b894; --s3:#f2a600; --none:#9c9c9c; }
+@media (prefers-color-scheme: dark) { :root { --surface:#191919; --card:#191919; --text:#efefef; --muted:#9c9c9c; --grid:#333; --s0:#338ced; --s1:#e76624; --s2:#00a888; --s3:#d28e05; --none:#777; } }
+body { background:var(--surface); color:var(--text); font:14px/1.45 system-ui,sans-serif; max-width:960px; margin:24px auto; padding:0 16px; }
+h1 { font-size:22px; } h2 { font-size:17px; margin:34px 0 6px; } h3 { font-size:14px; margin:14px 0 4px; }
+p.note { color:var(--muted); margin:2px 0 10px; }
+.tiles { display:flex; gap:28px; flex-wrap:wrap; } .tiles b { display:block; font-size:24px; } .tiles span { color:var(--muted); }
+.legend { display:flex; gap:16px; margin:6px 0; } .key { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:8px 28px; }
+svg text { fill:var(--muted); font-size:12px; } svg text.value { fill:var(--text); }
+table { border-collapse:collapse; width:100%; margin:4px 0 10px; }
+th,td { border-bottom:1px solid var(--grid); padding:3px 8px; text-align:right; white-space:nowrap; } th:first-child,td:first-child { text-align:left; }
+th { color:var(--muted); font-weight:500; cursor:pointer; }
+.bar { display:inline-block; height:8px; border-radius:0 4px 4px 0; margin-right:6px; vertical-align:middle; }
+</style>
+</head>
+<body>
+<h1>Gorgo simulated matches</h1>
+<div id="root"></div>
+<script>
+const D = /*DATA*/null;
+const root = document.getElementById('root');
+const color = i => i < 0 || i > 3 ? 'var(--none)' : `var(--s${i})`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const fmt = v => v >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString('en-US') : v.toFixed(1);
+const add = html => root.insertAdjacentHTML('beforeend', html);
+const legend = () => `<div class="legend">${D.sides.map((s, i) => `<span><i class="key" style="background:${color(i)}"></i>${esc(s)}</span>`).join('')}</div>`;
+
+// Horizontal bars: rows of [label, value, colour, hover text].
+function bars(rows, {unit = '', labelW = 190, width = 440} = {}) {
+  const max = Math.max(1e-9, ...rows.map(r => r[1])), plot = width - labelW - 56;
+  return `<svg width="${width}" height="${rows.length * 22 + 4}" style="max-width:100%">` + rows.map(([label, v, c, hover], i) => {
+    const w = Math.max(0, v) / max * plot, y = i * 22 + 4;
+    return `<g><title>${esc(hover || `${label}: ${fmt(v)}${unit}`)}</title><rect x="0" y="${y - 3}" width="${width}" height="21" fill="transparent"/>
+      <text x="${labelW - 8}" y="${y + 11}" text-anchor="end">${esc(label.length > 30 ? label.slice(0, 29) + '…' : label)}</text>
+      <rect x="${labelW}" y="${y}" width="${w}" height="14" rx="3" fill="${c}"/>
+      <text class="value" x="${labelW + w + 6}" y="${y + 11}">${fmt(v)}${unit}</text></g>`;
+  }).join('') + '</svg>';
+}
+
+// Click a heading to sort by it.
+function table(head, rows) {
+  return `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map(r => `<tr>${r.map(c => `<td>${typeof c === 'number' ? fmt(c) : esc(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+}
+document.addEventListener('click', e => {
+  const th = e.target.closest('th');
+  if (!th) return;
+  const body = th.closest('table').tBodies[0], i = th.cellIndex, up = th.dataset.up = th.dataset.up === '1' ? '' : '1';
+  const key = tr => { const t = tr.cells[i].textContent, n = parseFloat(t.replace(/,/g, '')); return Number.isNaN(n) ? t : n; };
+  [...body.rows].sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * (up ? -1 : 1)).forEach(r => body.appendChild(r));
+});
+
+const n = D.matches;
+if (!n) add('<p>No match has finished yet.</p>');
+else {
+  add(`<p class="note">${esc(D.setup)} Every side is played by its AI.</p>
+    <div class="tiles"><div><b>${n}</b><span>matches</span></div><div><b>${clock(D.seconds / n)}</b><span>mean length</span></div>
+    <div><b>${Math.round(100 * D.byGoal / n)}%</b><span>ended on the Kleos goal</span></div><div><b>${D.draws}</b><span>no winner</span></div>
+    <div><b>${D.failed}</b><span>crashed or stuck</span></div></div>`);
+
+  add('<div class="grid2"><div><h2>Win rate</h2>' + bars(D.sides.map((s, i) => [s, 100 * D.wins[i] / n, color(i), `${s} won ${D.wins[i]} of ${n}`]), {unit: '%', labelW: 70}) +
+      '</div><div><h2>Mean final Kleos</h2>' + bars(D.sides.map((s, i) => [s, D.kleos[i] / n, color(i)]), {labelW: 70}) + '</div></div>');
+
+  // Kleos over the match: mean across every match (one that ended keeps its final score).
+  const mins = Math.min(D.curve[0].length, Math.ceil(D.longest / 60));
+  const peak = Math.max(1, ...D.curve.map(c => Math.max(0, ...c.slice(0, mins)) / n));
+  const top = Math.ceil(peak / 100) * 100;
+  const W = 920, H = 260, X = m => 44 + m / Math.max(1, mins) * (W - 120), Y = v => H - 24 - v / top * (H - 36);
+  let svg = `<svg id="curve" viewBox="0 0 ${W} ${H}" width="100%">`;
+  for (let g = 0; g <= 4; g++) svg += `<line x1="44" x2="${W - 76}" y1="${Y(top * g / 4)}" y2="${Y(top * g / 4)}" stroke="var(--grid)"/><text x="38" y="${Y(top * g / 4) + 4}" text-anchor="end">${Math.round(top * g / 4)}</text>`;
+  for (let m = 0; m <= mins; m += Math.max(1, Math.ceil(mins / 10))) svg += `<text x="${X(m)}" y="${H - 6}" text-anchor="middle">${m} min</text>`;
+  const ends = D.curve.map((c, i) => ({i, y: Y(c[mins - 1] / n)})).sort((a, b) => a.y - b.y);
+  ends.forEach((e, k) => { if (k) e.y = Math.max(e.y, ends[k - 1].y + 14); });
+  D.curve.forEach((c, i) => {
+    svg += `<polyline fill="none" stroke="${color(i)}" stroke-width="2" points="${[0, ...c.slice(0, mins)].map((v, m) => `${X(m)},${Y(v / n)}`).join(' ')}"/>`;
+  });
+  ends.forEach(e => svg += `<text class="value" x="${W - 68}" y="${e.y + 4}">${esc(D.sides[e.i])}</text>`);
+  for (let m = 1; m <= mins; m++) svg += `<rect x="${X(m - 0.5)}" y="0" width="${X(1) - X(0)}" height="${H - 24}" fill="transparent"><title>Minute ${m}\n${D.sides.map((s, i) => `${s}: ${fmt(D.curve[i][m - 1] / n)}`).join('\n')}</title></rect>`;
+  add('<h2>Kleos over the match</h2><p class="note">Mean across matches. Hover for the numbers.</p>' + legend() + svg + '</svg>');
+
+  add('<h2>Where each side\'s Kleos comes from</h2><p class="note">Mean per match, biggest first.</p><div class="grid2">' + D.sides.map((s, i) => {
+    const rows = D.sources[i].map(([what, k]) => [what, k / n, color(i)]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    return `<div><h3>${esc(s)}</h3>${rows.length ? bars(rows) : '<p class="note">None.</p>'}</div>`;
+  }).join('') + '</div>');
+
+  // Match length, stacked by who won.
+  const step = 120, slots = Math.floor(D.longest / step) + 1;
+  const hist = Array.from({length: slots}, () => [0, 0, 0, 0, 0]);
+  D.lengths.forEach(([sec, w]) => hist[Math.floor(sec / step)][w < 0 ? 4 : w]++);
+  const tall = Math.max(...hist.map(h => h.reduce((a, b) => a + b, 0))), bw = Math.min(60, 860 / slots);
+  let h = `<svg viewBox="0 0 920 180" width="100%">`;
+  hist.forEach((col, k) => {
+    let y = 155;
+    col.forEach((c, i) => {
+      if (!c) return;
+      const hh = c / tall * 130;
+      y -= hh;
+      h += `<rect x="${30 + k * bw}" y="${y}" width="${bw - 4}" height="${Math.max(1, hh - 2)}" fill="${color(i === 4 ? -1 : i)}"><title>${clock(k * step)} to ${clock((k + 1) * step)}: ${c} won by ${i === 4 ? 'nobody' : D.sides[i]}</title></rect>`;
+    });
+    const total = col.reduce((a, b) => a + b, 0);
+    if (total) h += `<text class="value" x="${30 + k * bw + bw / 2 - 2}" y="${y - 4}" text-anchor="middle">${total}</text>`;
+    h += `<text x="${30 + k * bw + bw / 2 - 2}" y="172" text-anchor="middle">${k * step / 60}m</text>`;
+  });
+  add('<h2>Match length</h2><p class="note">Matches per 2 minutes, coloured by who won.</p>' + legend() + h + '</svg>');
+
+  add('<h2>Offerings: tasks offered to each side</h2><p class="note">Oracle pacts, the Gods\' pacts, great works and quests. The tables count all matches together. Every offer is also in offerings.csv.</p>');
+  D.sides.forEach((s, i) => {
+    const rows = D.offers.filter(o => o[0] === i).sort((a, b) => b[2] - a[2]);
+    if (!rows.length) return;
+    const sum = k => rows.reduce((a, o) => a + o[k], 0);
+    add(`<h3><i class="key" style="background:${color(i)}"></i>${esc(s)}: ${fmt(sum(2) / n)} offered, ${fmt(sum(3) / n)} taken, ${fmt(sum(4) / n)} finished a match</h3>` +
+      `<table><thead><tr>${['Task', 'Offered', 'Taken', 'Finished', 'Failed', 'Still going at end', 'Finished when taken', 'Time to finish'].map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>` +
+      rows.map(([, task, off, taken, fin, fail, open, secs]) => {
+        const pct = taken ? Math.round(100 * fin / taken) : 0;
+        return `<tr><td>${esc(task)}</td><td>${off}</td><td>${taken}</td><td>${fin}</td><td>${fail}</td><td>${open}</td>
+          <td><span class="bar" style="width:${pct * 0.7}px;background:${color(i)}"></span>${pct}%</td><td>${fin ? clock(secs / fin) : '–'}</td></tr>`;
+      }).join('') + '</tbody></table>');
+  });
+
+  const world = D.events.filter(e => e[0].startsWith('World event: ') && e[0].endsWith(' began'))
+    .map(([name, by]) => [name.slice(13, -6), by.reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]);
+  if (world.length) {
+    const claims = name => (D.events.find(e => e[0] === `World event: ${name} claimed`) || [0, [0, 0, 0, 0, 0]])[1];
+    add('<h2>World events</h2><p class="note">How often each began, and how many times each side claimed something from it.</p>' +
+      table(['Event', 'Began', ...D.sides.map(s => `${s} claims`)], world.map(([name, c]) => [name, c, ...claims(name).slice(0, 4)])));
+  }
+
+  add('<h2>Every event</h2><p class="note">Mean times per match, by the side the game credits (for a kill, the killer). Click a heading to sort.</p>' +
+    table(['Event', ...D.sides, 'Gods or no side', 'All'], D.events.filter(e => !e[0].startsWith('World event: '))
+      .map(([name, by]) => [name, ...by.map(v => v / n), by.reduce((a, b) => a + b, 0) / n])));
+}
+</script>
+</body>
+</html>
