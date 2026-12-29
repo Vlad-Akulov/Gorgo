@@ -719,6 +719,8 @@ void GameServer::publish() {
             s.pack(out);
             if (bearer_ids_.find(d.row) == bearer_ids_.end()) bearer_ids_[d.row] = sim_->reserve_ids(1);
             upsert(bearer_ids_[d.row], kTypeObjective, buf, kNodeStateSize, *held, 0, Faction::None);
+        } else {
+            bearer_ids_.erase(d.row);  // that row is destroyed, and ids are never reused: the next carrier takes a fresh one
         }
     }
     if (const Sim::Treasure& t = sim_->treasure(); t.id) {  // kind 39

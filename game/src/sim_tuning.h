@@ -109,6 +109,7 @@ inline constexpr float kWorkRing = 3.5f;          // how far out a Worker stands
 inline constexpr int kTimberStack = 12;            // wood a Workshop can stack
 inline constexpr size_t kMaxQueuedJobs = 4;       // what a builder can be given to do after its site
 inline constexpr float kBuildWorkReach = 6.0f;    // how close a builder stands to a site
+inline constexpr float kBuildCrewMax = 3.0f;      // more builders on a site are quicker (the root of their number), up to this
 inline constexpr float kNextSiteM = 15.0f;         // a builder that finishes goes on to an unfinished building this near
 inline constexpr float kMineClaimTime = 6.0f;     // Thebans alone at a mine that is nobody's
 inline constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban mine

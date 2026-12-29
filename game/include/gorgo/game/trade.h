@@ -18,12 +18,14 @@
 namespace gorgo::game {
 
 // Beacons (Thebes swarm objective, docs/prototype.md "Beacons"): neutral watch-fires. Four or more Theban fighting units standing
-// at one for `light_s` light it; a lit beacon pays the Thebes Bronze and Kleos until the Spartan hero stands at it with no Theban
+// at one for `light_s` light it (more are quicker); a lit beacon pays the Thebes Bronze and Kleos until the Spartan hero stands at it with no Theban
 // unit near for `douse_s`. A swarm has to split to hold them and fight to keep them.
 struct BeaconConfig {
     int count = 3;
     float radius = 8.0f;
     int min_units = 4;
+    float crew_bonus = 0.25f;         // each fighter past `min_units`, lighting or dousing, adds this much speed
+    float crew_max = 2.0f;            // and never faster than this many times
     float light_s = 8.0f;
     float douse_s = 5.0f;
     float kleos_period_s = 20.0f;     // a lit beacon gives the Thebes 1 Kleos per this

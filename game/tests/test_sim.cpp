@@ -1102,3 +1102,42 @@ TEST(sim_a_bash_dashes_in_the_air_and_not_on_the_ground) {
     CHECK(travel(8, 5) > 3.0f);            // bash a moment before the jump
     CHECK(travel(25, 2) < 0.05f);          // long before it: that was a ground bash
 }
+
+TEST(sim_more_builders_on_a_site_raise_it_faster) {
+    const auto seconds = [](int hands) {
+        SimConfig cfg;
+        cfg.world_events.enabled = false;
+        Sim s(arena(), cfg);
+        s.add_player(Faction::Sparta, "a", false);
+        const uint8_t th = s.add_player(Faction::Thebes, "b", false);
+        s.begin_match();
+        const_cast<Player*>(s.player(th))->bronze = 1000;
+        const_cast<Player*>(s.player(th))->wood = 1000;
+        const Vec2 near = s.map().nearest_walkable(s.buildings().begin()->second.pos + Vec2{0.0f, 8.0f});
+        Command build;
+        build.type = Command::Type::Build;
+        build.building = uint32_t(BuildingKind::ToothField);
+        uint32_t site = 0;
+        for (float r = 6.0f; r <= 14.0f && !site; r += 2.0f)
+            for (int a = 0; a < 12 && !site; ++a) {
+                build.target = near + Vec2{r * std::cos(float(a)), r * std::sin(float(a))};
+                if (s.command(th, build) != CommandResult::Ok) continue;
+                for (const auto& [id, b] : s.buildings())
+                    if (b.owner == th && distance(b.pos, build.target) < 1.0f) site = id;
+            }
+        CHECK(site != 0);
+        Command send;
+        send.type = Command::Type::Move;
+        send.target = s.buildings().at(site).pos;
+        for (int i = 0; i < hands; ++i) send.units.push_back(s.spawn_unit_for_tests(th, UnitKind::Worker, s.map().nearest_walkable(send.target + Vec2{float(i % 3) - 1.0f, 3.0f})));
+        CHECK(s.command(th, send) == CommandResult::Ok);
+        const float before = s.buildings().at(site).build_left;
+        run(s, 3);  // all of them there and at it
+        const float mid = s.buildings().at(site).build_left;
+        CHECK(mid < before);
+        run(s, 1);
+        return mid - s.buildings().at(site).build_left;  // seconds of work done in one second
+    };
+    CHECK(std::abs(seconds(1) - 1.0f) < 0.1f);
+    CHECK(std::abs(seconds(4) - 2.0f) < 0.1f);
+}

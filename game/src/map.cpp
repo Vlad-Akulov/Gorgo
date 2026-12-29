@@ -13,18 +13,22 @@ float length(Vec2 v) { return std::sqrt(v.x * v.x + v.y * v.y); }
 float distance(Vec2 a, Vec2 b) { return length(a - b); }
 namespace {
 constexpr PropShape kPropShapes[] = {
-#define SHAPE(model, x, z, hx, hz, r) {model, x, z, hx, hz, r},
+#define SHAPE(model, x, z, hx, hz, r, h) {model, x, z, hx, hz, r, h},
 #define PART(kind, athens, x, z, hx, hz)
+#define FIXTURE(kind, athens, x, z, hx, hz, h)
 #include "gorgo/game/shapes.inc"
 #undef SHAPE
 #undef PART
+#undef FIXTURE
 };
 constexpr BuildingPart kBuildingParts[] = {
-#define SHAPE(model, x, z, hx, hz, r)
-#define PART(kind, athens, x, z, hx, hz) {kind, athens, x, z, hx, hz},
+#define SHAPE(model, x, z, hx, hz, r, h)
+#define PART(kind, athens, x, z, hx, hz) {kind, athens, x, z, hx, hz, kShotHeight},
+#define FIXTURE(kind, athens, x, z, hx, hz, h) {kind, athens, x, z, hx, hz, h},
 #include "gorgo/game/shapes.inc"
 #undef SHAPE
 #undef PART
+#undef FIXTURE
 };
 constexpr float kWalkerReach = 3.5f;  // no walker is wider: solids are listed in every tile this near them
 }  // namespace
@@ -40,7 +44,7 @@ void GameMap::add_building_blocks(std::vector<Block>& out, int kind, bool athens
     bool own = false;  // Athens has rows of its own for this kind
     for (const BuildingPart& p : kBuildingParts) own = own || (athens && p.kind == kind && p.athens == 1);
     for (const BuildingPart& p : kBuildingParts)
-        if (p.kind == kind && p.athens == (own ? 1 : 0)) out.push_back({pos + Vec2{p.x, p.z}, {p.hx, p.hz}, kind >= kShrine});
+        if (p.kind == kind && p.athens == (own ? 1 : 0)) out.push_back({pos + Vec2{p.x, p.z}, {p.hx, p.hz}, kind >= kShrine, p.h});
 }
 
 void GameMap::set_blocks(std::vector<Block> blocks) {
@@ -71,7 +75,8 @@ void GameMap::add_prop(std::string_view model, Vec2 pos, float yaw, float scale)
     for (const PropShape& k : kPropShapes)
         if (k.model == model) {
             const Vec2 at = pos + Vec2{k.x * c + k.z * s, -k.x * s + k.z * c} * scale;
-            add_solid({at, k.r * scale, Vec2{k.hx, k.hz} * scale, yaw}, pos);
+            const float top = k.h < kShotHeight ? std::min(kShotHeight, k.h * scale) : kShotHeight;
+            add_solid({at, k.r * scale, Vec2{k.hx, k.hz} * scale, yaw, top}, pos);
         }
 }
 
@@ -381,7 +386,7 @@ void GameMap::add_camp_blocks() {
     const float turn = home.y < world_height() * 0.5f ? -1.0f : 1.0f;
     std::vector<Block> camp;
     add_building_blocks(camp, kSpartanCamp, false, {});
-    for (const Block& b : camp) fixed_blocks_.push_back({home + b.pos * turn, b.half, b.shot});
+    for (const Block& b : camp) fixed_blocks_.push_back({home + b.pos * turn, b.half, b.shot, b.top});
     blocks_ = fixed_blocks_;
     index_blocks();
 }
@@ -507,16 +512,16 @@ Vec2 GameMap::push_out(Vec2 p, float radius) const {
     return p;
 }
 
-bool GameMap::in_solid(Vec2 p) const {
+bool GameMap::in_solid(Vec2 p, float above) const {
     const int cx = tile_of(p.x), cy = tile_of(p.y);
     if (!in_bounds_tile(cx, cy)) return false;
     if (!blocks_.empty())
         for (const uint32_t k : blocks_near_[size_t(cy) * size_t(width_) + size_t(cx)])
-            if (const Block& b = blocks_[k]; b.shot && std::fabs(p.x - b.pos.x) < b.half.x && std::fabs(p.y - b.pos.y) < b.half.y) return true;
+            if (const Block& b = blocks_[k]; b.shot && above < b.top && std::fabs(p.x - b.pos.x) < b.half.x && std::fabs(p.y - b.pos.y) < b.half.y) return true;
     if (!solid_count_) return false;
     for (const uint32_t k : near_[size_t(cy) * size_t(width_) + size_t(cx)]) {
         const Placed& o = solids_[k];
-        if (o.gone) continue;
+        if (o.gone || above >= o.s.top) continue;
         const Vec2 d = p - o.s.pos, h = o.s.half;
         const Vec2 at{d.x * o.cos - d.y * o.sin, d.x * o.sin + d.y * o.cos};
         const Vec2 core{std::clamp(at.x, -h.x, h.x), std::clamp(at.y, -h.y, h.y)};

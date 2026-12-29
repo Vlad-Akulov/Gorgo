@@ -33,7 +33,7 @@ const TASKS := [  # [symbol, text]
 	["pelt", "Stand at the shrine farthest from your camp until you have laid down %d pelts from your pack (hold R to find it)"],
 	["swords", "Night raid (%d places, one life): walk into the middle of Thebes, then of Athens, then back to your camp, without dying (hold R to find the way)"],
 	["hounds", "Slay the Calydonian Boar (%d): strike the last blow on the giant at the shrine farthest from your camp (hold R to find it)"],
-	["moon", "Harmonia's Necklace (%d places): send one of yours to the shrine farthest from Thebes to take it, then walk that same one home (if they fall, start again)"],
+	["moon", "Harmonia's Necklace (%d stops: one temple, then home): send one of yours to the marked temple to take the necklace, then walk that same one home to Thebes. If they fall, fetch it from that temple again"],
 	["march", "Walk %d Drummers (from a Pit) to the shrine farthest from Thebes and have them all stand there at once"],
 	["offering", "Torch race (%d places): one of yours takes the torch at the middle of Athens, runs it to the farthest shrine, then the shrine across the map, then home (if they fall, another picks it up)"],
 	["temple", "Have someone of yours at all %d places at once: the Exchange counter, the middle of Thebes and the Spartan's camp"],
@@ -92,6 +92,7 @@ static func terms(o: Array) -> Dictionary:
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}
 const TASK_S := 300.0  # GodConfig.deal_vow_s
 const SACRIFICE := 16  # PactTask::Sacrifice and Tithe: the units walked there are taken
+const NECKLACE := 25  # PactTask::Necklace
 const TITHE := 18
 const FIRST_WORK_TASK := 15  # from here on a task has a place to go
 const WORK_KIND := 29  # its row: [id, 29, x, y, progress, task, seat]
@@ -219,16 +220,20 @@ func _process(_dt: float) -> void:
 		var boon := row.get_child(1) as Button
 		task.set_symbol(p.task_symbol)
 		task.set_key("%d s" % under[i][2] if under[i][2] <= int(QUEST_S) else "")
-		task.set_badge("%d/%d" % [under[i][1], p.goal])
+		# (The necklace's "1/2" read as two trips to the temple: its line of words says which leg they are on.)
+		task.set_badge("" if int(p.task_id) == NECKLACE else "%d/%d" % [under[i][1], p.goal])
 		boon.set_symbol(p.boon_symbol)
 		boon.set_badge(p.amount)
 		boon.self_modulate = Color(1, 1, 1, 0.65)  # not won yet
 		var site := _site(int(p.task_id))
 		_sites[task] = site
 		var look := " Click to look at the place." if site != Vector2.ZERO and get_parent().has_method("focus_on") else ""
-		_about[task] = {"title": "Task", "body": "%s: %d of %d%s.%s" % [p.task, under[i][1], p.goal, _left(under[i][2]), look]}
+		var count := "" if int(p.task_id) == NECKLACE else ": %d of %d" % [under[i][1], p.goal]
+		_about[task] = {"title": "Task", "body": "%s%s%s.%s" % [p.task, count, _left(under[i][2]), look]}
 		if int(p.task_id) == SACRIFICE:
 			plain.append("Sacrifice %d/%d: walk living Brutes onto the altar south of Athens. Deleting them does not count.%s" % [under[i][1], p.goal, " Click the sword to look." if look != "" else ""])
+		elif int(p.task_id) == NECKLACE:
+			plain.append("Your unit has the necklace: walk it home to Thebes." if under[i][1] > 0 else "The necklace is at the marked temple: send one unit to take it. One trip.")
 		elif int(p.task_id) == TITHE:
 			plain.append("Given %d/%d: walk hired blades to the shrine farthest from your counter.%s" % [under[i][1], p.goal, " Click the storm to look." if look != "" else ""])
 		_about[boon] = {"title": p.name, "body": "When the task is done: %s." % p.boon}
@@ -266,7 +271,7 @@ func _process(_dt: float) -> void:
 		var body: String = "%s. There is no time limit." % p.task if _window(offer) == LONG_TASK_S else "%s within %d minutes." % [p.task, int(_window(offer) / 60.0)]
 		var why: String = "If you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed") if gods else ""
 		_task_icon.set_symbol(p.task_symbol)
-		_task_icon.set_badge(str(p.goal))
+		_task_icon.set_badge("" if int(p.task_id) == NECKLACE else str(p.goal))
 		_task_icon.set_key("%d s" % left)  # (to answer in)
 		_boon_icon.set_symbol(p.boon_symbol)
 		_boon_icon.set_badge(p.amount)
