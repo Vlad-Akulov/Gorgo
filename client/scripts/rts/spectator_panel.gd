@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const JUMPS := [["1", "Spartan hero", "guard", 1], ["2", "Thebes base", "home", 2], ["3", "The Exchange", "exchange", 3],
-	["4", "The dock", "port", 4], ["5", "Athens city", "temple", 7], ["F", "Follow the hero", "march", 5], ["M", "Whole map", "flag", 6]]
+	["4", "The dock", "port", 4], ["5", "Athens city", "temple", 7], ["F", "Follow the hero", "march", 5], ["M", "Whole map", "flag", 6], ["V", "Through the Spartan's eyes", "bow", 8]]
 
 var view
 var _follow := false
@@ -30,7 +30,9 @@ func _ready() -> void:
 		b.pressed.connect(_go.bind(int(jump[3])))
 		grid.add_child(b)
 		buttons[jump[0]] = b
-	_go.call_deferred(6)  # open on the whole map: it is big
+	# open on the whole map (it is big), or on the hero when coming back from his eyes
+	_go.call_deferred(1 if Net.get_meta("from_eyes", false) else 6)
+	Net.remove_meta("from_eyes")
 
 func _card(title: String) -> Dictionary:
 	return {"title": title}
@@ -42,7 +44,7 @@ func _hero_pos() -> Variant:
 	return null
 
 func _go(which: int) -> void:
-	if which >= 1 and which != 5 and which != 6:
+	if which >= 1 and which != 5 and which != 6 and which != 8:
 		view.zoom = minf(view.zoom, 70.0)  # from the whole map, a jump comes down close enough to see who is there
 	match which:
 		6:  # the whole map: pulled right back
@@ -68,6 +70,9 @@ func _go(which: int) -> void:
 				view.focus_on(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
 		5:
 			_follow = not _follow
+		8:
+			if not view._world.get("heroes", []).is_empty():
+				get_tree().change_scene_to_file.call_deferred("res://scenes/fps/fps_view.tscn")
 		7:
 			for b in view._world.get("buildings", []):
 				if int(b[8]) == Models.ATHENS_PLAYER:
@@ -96,6 +101,9 @@ func consume_click(_screen: Vector2) -> bool:
 func key(code: int) -> bool:
 	if code >= KEY_1 and code <= KEY_5:
 		_go(7 if code == KEY_5 else code - KEY_0)
+		return true
+	if code == KEY_V:
+		_go(8)
 		return true
 	if code == KEY_F:
 		_go(5)

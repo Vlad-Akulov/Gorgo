@@ -1075,9 +1075,45 @@ func _test_spectate() -> void:
 	expect("F follows the hero", p._follow)
 	key(KEY_F)
 	expect("F lets go", not p._follow)
-	_no_town_keys([KEY_B, KEY_V, KEY_N, KEY_K, KEY_G, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_6, KEY_7])
+	_no_town_keys([KEY_B, KEY_N, KEY_K, KEY_G, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_6, KEY_7])
 	await camera()
 	await help_toggles(view.help_overlay)
+	await _spartan_eyes(p)
+
+
+## V looks through the hero's eyes and V comes back; nothing is sent from in there.
+func _spartan_eyes(p: Node) -> void:
+	current_scene = view  # the views swap by changing scene, as in the game
+	var sent := [0]
+	var count := func(_m: Dictionary) -> void: sent[0] += 1
+	net.command_sent.connect(count)
+	for by_button in [false, true]:
+		var how := "the eye button" if by_button else "V"
+		if by_button:
+			click(view.side_panel.buttons["V"], "V  ")
+		else:
+			key(KEY_V)
+		var seen: bool = await until(func() -> bool: return current_scene != null and current_scene.get("_watching") == true and current_scene._have_view, 30.0)
+		expect("%s shows the Spartan's eyes" % how, seen)
+		if not seen:
+			break
+		view = current_scene
+		await frames(30)
+		var hero: Array = net.my_hero()
+		expect("the camera stands at his head", not hero.is_empty() and view._camera.position.distance_to(Vector3(float(hero[1]), float(hero[3]) + 1.6, float(hero[2]))) < 4.0)
+		expect("a watcher does not take the mouse", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+		key(KEY_ESCAPE)
+		expect("Esc opens the watcher's help", view._help.is_open())
+		key(KEY_ESCAPE)
+		key(KEY_V)
+		var back: bool = await until(func() -> bool: return current_scene != null and current_scene.get("side_panel") != null, 30.0)
+		expect("V goes back to the free camera", back)
+		view = current_scene
+		await frames(20)
+		expect("the map opens on the hero", view.zoom <= 70.0)
+	net.command_sent.disconnect(count)
+	expect("watching sends no orders", sent[0] == 0)
+	current_scene = null  # or a later change of scene would free the view these checks are on
 
 
 # ---- the Spartan ----------------------------------------------------------------------------------

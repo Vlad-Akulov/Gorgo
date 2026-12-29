@@ -27,6 +27,7 @@ const MOUSE_SENS := 0.0025
 const FLAG_HURT := 1
 const FLAG_DEAD := 8
 const FLAG_AIRBORNE := 16
+const FLAG_GUARD := 32  # schema.h kFlagBashHeld (heroes)
 const BTN_FIRE := 1
 const BTN_JUMP := 2
 const BTN_BASH := 4
@@ -73,6 +74,8 @@ var _fx: Array = []             # {"node", "ttl", "life", "vel", "grow"}
 var _yaw := 0.0
 var _pitch := 0.0
 var _have_view := false
+var _watching := false       # a spectator behind the Spartan's eyes: it moves nothing and sends nothing
+var _watched_weapon := 0     # the weapon code last seen leaving the watched hero's hand (his purse is private)
 var _eye := Vector3.ZERO
 var _eased := Vector3.ZERO     # the eye smoothed, before the body's sway is added
 var _feel_y := 0.0
@@ -151,6 +154,9 @@ var _last_dead := false
 
 
 func _ready() -> void:
+	_watching = Net.watching()
+	if _watching:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	add_child(_crowd)
 	var god_fx := GodFx.new()  # omens and strikes
 	_god_fx = god_fx
@@ -176,7 +182,7 @@ func _ready() -> void:
 	Net.status_changed.connect(func(_s: Dictionary) -> void: _refresh_status())
 	_load_map()
 	_pitch = float(_args.get("pitch", 0.0))
-	if not _args.has("shot"):
+	if not _args.has("shot") and not _watching:
 		_grab()
 
 
@@ -270,7 +276,7 @@ func _build_world() -> void:
 ## (shield), jump drop. The glbs have no animation tracks, so it is all transforms on the two nodes.
 ## Shows in the right hand what the Spartan has in it.
 func _hold_weapon() -> void:
-	var wcur := int(Net.world.get("me", {}).get("weapon", 0))
+	var wcur := _watched_weapon if _watching else int(Net.world.get("me", {}).get("weapon", 0))
 	var code := wcur  # the weapon code in hand (0 = javelin)
 	if code == _held:
 		return
@@ -351,7 +357,7 @@ func _scoop_hands(dt: float) -> void:
 
 ## R raises Apollo's arrow in the shield hand. A bash or block takes the hand back, and it lies still under the earth.
 func _hold_arrow(dt: float) -> void:
-	var asked := Input.is_key_pressed(KEY_R) and not UiKit.covered(get_tree())
+	var asked := not _watching and Input.is_key_pressed(KEY_R) and not UiKit.covered(get_tree())
 	var at := Vector2(_eye.x, _eye.z)
 	var below := MazeView.inside(at.x) or HadesView.inside(at.x)
 	var sought: Dictionary = Sites.sought(Net.world, Net.me_player, at) if asked and not below else {}
@@ -668,7 +674,10 @@ func _build_hud() -> void:
 	_money_label = Label.new()
 	_money_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	root.add_child(UiKit.top_bar(_money_label, _score_label, _clock_label))
-	root.add_child(UiKit.hint_line(Net.FACTION_SPARTA))
+	var keys := UiKit.hint_line(Net.FACTION_SPECTATOR if _watching else Net.FACTION_SPARTA)
+	if _watching:  # the map's camera keys do nothing from in here
+		keys.text = "Through the Spartan's eyes  ·  V free camera  ·  Esc help"
+	root.add_child(keys)
 
 	_center_label = _label(root, "", 40, Control.PRESET_CENTER)
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -688,6 +697,10 @@ func _build_hud() -> void:
 	_doctrine_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_doctrine_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_doctrine_label.add_theme_color_override("font_color", Color(0.86, 0.68, 1.0))
+
+	if _watching:
+		_build_watch_hud(root)
+		return
 
 	# onboarding: objective box, prompts, markers, first-run banner, Esc help
 	var hints := SpartanHints.new()
@@ -721,6 +734,15 @@ func _build_hud() -> void:
 		_help.open.call_deferred()
 
 
+## What a spectator gets instead of the Spartan's prompts and panels: the help page and the way back.
+func _build_watch_hud(root: Control) -> void:
+	for own: Control in [_bash_icon, _standard_icon, _cd_bar]:  # his own cooldowns and orders, which are not sent
+		own.visible = false
+	_help = HelpOverlay.make(Net.FACTION_SPECTATOR)
+	add_child(_help)
+	MatchResult.cover_changed.connect(_on_cover)
+
+
 func _refresh_status() -> void:
 	if _status_label == null:
 		return
@@ -728,12 +750,22 @@ func _refresh_status() -> void:
 		_status_label.text = "demo: no server"
 	else:
 		# (cut off has its own card, match_result.gd)
-		_status_label.text = "" if MatchResult.CUT_OFF.has(str(Net.status.get("problem", ""))) else Net.link_text("the Spartan")
+		_status_label.text = "" if MatchResult.CUT_OFF.has(str(Net.status.get("problem", ""))) else Net.link_text("the spectator" if _watching else "the Spartan")
 
 
 # ---- input ------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	if _watching:
+		var k := event as InputEventKey
+		if k != null and k.pressed and not k.echo and k.keycode == KEY_V and not _menu_up():
+			get_viewport().set_input_as_handled()
+			Net.set_meta("from_eyes", true)  # the map opens on him
+			get_tree().change_scene_to_file.call_deferred("res://scenes/rts/rts_view.tscn")
+		elif k != null and k.pressed and not k.echo and k.keycode == KEY_ESCAPE:
+			_toggle_help()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Settings.cursor_look:
 		var mm := event as InputEventMouseMotion
 		_yaw = wrapf(_yaw + mm.relative.x * MOUSE_SENS * Settings.mouse_sens, 0.0, TAU)
@@ -747,7 +779,7 @@ func _input(event: InputEvent) -> void:
 
 ## Takes the mouse: locked to the window, or left free where it steers instead (CursorLook).
 func _grab() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Settings.cursor_look or MatchResult.is_up() else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _watching or Settings.cursor_look or MatchResult.is_up() else Input.MOUSE_MODE_CAPTURED
 
 
 ## True while the keys and buttons belong to the hero (not to a menu over the game).
@@ -770,8 +802,8 @@ func _notification(what: int) -> void:
 
 
 func _steer(dt: float) -> void:
-	_steer_note.visible = Settings.cursor_look and (_help == null or not _help.is_open())
-	if not _playing() or _args.has("shot"):
+	_steer_note.visible = not _watching and Settings.cursor_look and (_help == null or not _help.is_open())
+	if _watching or not _playing() or _args.has("shot"):
 		return
 	var turn := CursorLook.key_turn()
 	if Settings.cursor_look and not _cursor_out:
@@ -850,7 +882,24 @@ func _read_input() -> Dictionary:
 	return {"mx": mx, "my": my, "b": b}
 
 
+## A spectator's eyes follow the watched hero's: where he looks, his shield, the blow he has just begun.
+func _watch(dt: float) -> void:
+	var hero: Array = Net.local_hero()
+	if hero.size() <= 7:
+		return
+	var k := 1.0 - exp(-dt * 20.0)
+	_yaw = wrapf(lerp_angle(_yaw, float(hero[4]), k), 0.0, TAU)
+	_pitch = lerpf(_pitch, float(hero[5]), k)
+	var guarding := (int(hero[7]) & FLAG_GUARD) != 0
+	if guarding and not _vm_bash_prev:
+		_vm_bash = 1.0
+		Sfx.play("bash", null, -4.0)
+	_vm_bash_prev = guarding
+
+
 func _physics_process(_dt: float) -> void:
+	if _watching:
+		return  # nothing to send
 	if not _have_view and not _args.has("nohud"):
 		return  # wait for our hero: until then we do not know which way it faces
 	var i := _read_input()
@@ -884,6 +933,8 @@ static func _ground_yaw(sim_heading: float) -> float:
 
 
 func _on_world() -> void:
+	if not is_inside_tree():  # one more may arrive while the view is being left
+		return
 	var w: Dictionary = Net.render_world  # remote entities, interpolated
 	if _args.has("noents"):
 		w = {}
@@ -1513,7 +1564,7 @@ func _update_hud(mine: Array) -> void:
 	var me: Dictionary = w.get("me", {})
 	var mt: Dictionary = w.get("match", {})
 	var goal := int(mt.get("goal", 150))
-	_score_label.text = UiKit.score_line(mt, Net.FACTION_SPARTA, 0)  # (the clock line names the goal)
+	_score_label.text = UiKit.score_line(mt, Net.FACTION_SPECTATOR if _watching else Net.FACTION_SPARTA, 0)  # (the clock line names the goal)
 	var left := int(mt.get("left", 0))
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
 	var banners := int(me.get("standards", 0))  # bits 0-1 planted, bits 2-4 where the next one is (sim.h Banner)
@@ -1540,6 +1591,8 @@ func _update_hud(mine: Array) -> void:
 		_hurt_flash.color.a = 0.35
 	if int(mt.get("phase", 1)) == 2:
 		_center_label.text = ""  # the result card (MatchResult) says it
+	elif dead and _watching:
+		_center_label.text = "THE SPARTAN HAS FALLEN"
 	elif dead:
 		var rs := float(me.get("respawn_ds", 0)) / 10.0
 		var lost := []  # dying costs most of what he carries, and some Kleos: say how much went
@@ -1567,13 +1620,15 @@ func _update_hud(mine: Array) -> void:
 			_have_view = true
 		else:
 			_eye = target  # smoothed in _process
-		if _last_dead and not dead:
+		if _last_dead and not dead and not _watching:
 			_yaw = _inland_yaw(target, float(mine[4]))
 		_last_dead = dead
 		_vm_dead = dead
 
 
 func _on_event(ev: Dictionary) -> void:
+	if not is_inside_tree():  # one more may arrive while the view is being left
+		return
 	var t := _event_type(ev.get("type", -1))
 	var pos := Vector3(float(ev.get("x", 0)), 1.0, float(ev.get("y", 0)))
 	var etype := str(ev.get("type", ""))
@@ -1750,6 +1805,8 @@ func _proj_launch(ev: Dictionary) -> void:
 	var thrower: Array = Net.local_hero()
 	if thrower.size() > 3 and Vector2(float(thrower[1]), float(thrower[2])).distance_to(Vector2(n.position.x, n.position.z)) < 2.0:
 		n.position.y = float(thrower[3]) + 1.5  # our own throw leaves from our height, jumping included
+		if _watching and base <= 2:  # javelin, bow or throwing axe
+			_watched_weapon = code
 	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
 	f["g"] = float(WeaponNames.GRAVITY[base])
 	_proj[int(ev.get("a", 0))] = f
@@ -1859,6 +1916,8 @@ func _swing(ev: Dictionary) -> void:
 	var base := WeaponNames.base_of(code)
 	var lh: Array = Net.local_hero()
 	if lh.size() > 0 and int(lh[0]) == int(ev.get("a", -1)):
+		if _watching:
+			_watched_weapon = code
 		if _vm_other != null:
 			_vm_swing = 1.0
 			_vm_swing_side = -_vm_swing_side
@@ -1994,6 +2053,8 @@ func _ring(pos: Vector3) -> void:
 func _process(dt: float) -> void:
 	_frames += 1
 	_steer(dt)
+	if _watching:
+		_watch(dt)
 	_step_projectiles(dt)
 	# entity smoothing toward the latest snapshot
 	var k := 1.0 - exp(-dt * 90.0)  # Net.render_world is already interpolated; this only absorbs frame noise
@@ -2073,7 +2134,7 @@ func _process(dt: float) -> void:
 		_camera.rotation.z += 0.13 * sin(Time.get_ticks_msec() / 800.0)
 	_body_feel(dt)
 	_slump = move_toward(_slump, 1.0, dt * 2.2) if _vm_dead else 0.0  # he goes down, and is up again at once on return
-	_crosshair.visible = not _vm_dead
+	_crosshair.visible = not _vm_dead and not _watching
 	if _slump > 0.0:  # sink toward the ground, never into it
 		var floor_y := _gy(_camera.position.x, _camera.position.z) + 0.45
 		_camera.position.y = lerpf(_camera.position.y, minf(floor_y, _camera.position.y), _slump * _slump)
