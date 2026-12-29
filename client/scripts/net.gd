@@ -159,9 +159,17 @@ func send_command(cmd: Dictionary) -> void:
 		_send(m)
 
 
+## A spectator holds no seat: the server sends it everything public and takes no orders from it.
+func watching() -> bool:
+	return me_faction == FACTION_SPECTATOR
+
+
 ## The hero of the local player as an Array (see README), or an empty array. Authoritative, newest.
+## For a spectator it is the hero being watched, so that the Spartan's view shows what he sees.
 func my_hero() -> Array:
 	var heroes: Array = world.get("heroes", [])
+	if watching():
+		return heroes[0] if not heroes.is_empty() else []
 	for h in heroes:
 		if int(h[9]) == me_player:
 			return h

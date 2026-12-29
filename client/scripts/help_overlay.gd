@@ -129,6 +129,7 @@ const SPECTATOR := {
 		["Wheel", "Zoom"],
 		["Click minimap", "Jump the camera"],
 		["M", "Whole map"],
+		["V", "See through the Spartan's eyes; V again for the free camera"],
 		["Esc", "This help"],
 	],
 	"tips": [
